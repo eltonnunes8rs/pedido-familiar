@@ -67,7 +67,7 @@
 <nav id="nav"></nav>
 <script>
 /* ===== Configuração ===== */
-var VERSAO="2026-11-29.3";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-11-29.4";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var BASE="https://boldsquid-n8n.cloudfy.live/webhook/app-pedidos/";
 var REST={
   familiar:{nome:"Restaurante Familiar",curto:"Familiar",cor:"#7a1f3d",claro:"#f6e6eb",logo:"logo-familiar.png",desc:"Almoço: marmitas e comida por quilo",zap:"554699877721"},
@@ -418,12 +418,34 @@ function vPix(x){
   '<textarea readonly rows="'+(chave?1:4)+'" id="pixcod" style="font-size:12px;word-break:break-all">'+esc(x.codigo)+'</textarea>'+
   '<button class="btn sec" onclick="copiaPix()">'+(chave?'Copiar chave':'Copiar código Pix')+'</button></div>';
 }
-function copiaPix(){
-  var t=S.ultimo&&S.ultimo.pix?S.ultimo.pix.codigo:"";
+function copiaPix(cod){
+  var t=cod||(S.ultimo&&S.ultimo.pix?S.ultimo.pix.codigo:"");
   function ok(){alert("Copiado!")}
-  function velho(){var e=document.getElementById("pixcod");if(e){e.select();e.setSelectionRange(0,99999);try{document.execCommand("copy");ok()}catch(x){}}}
+  function velho(){var e=document.getElementById("pixcod")||document.createElement("textarea");e.value=t;if(!e.parentNode)document.body.appendChild(e);e.select();e.setSelectionRange(0,99999);try{document.execCommand("copy");ok()}catch(x){}if(e.id!=="pixcod")document.body.removeChild(e)}
   if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(ok).catch(velho);else velho();
 }
+/* Pix do histórico: gera o código copia e cola aqui no app (mesmo formato do n8n) */
+function pixLimpa(t){return String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().replace(/[^A-Z0-9 ]/g," ").replace(/\s+/g," ").trim()}
+function pixCampo(id,v){return id+String(v.length).padStart(2,"0")+v}
+function pixDoPedido(p){
+  var x=p.pix;if(!x||!x.chave)return null;
+  var tipo=String(x.tipo||"telefone").toLowerCase(),dig=String(x.chave).replace(/\D/g,"");
+  var chave=x.chave,chaveTxt=x.chave;
+  if(tipo==="telefone"){chave="+"+(dig.length>=12?dig:"55"+dig);chaveTxt=dig.replace(/^55(?=\d{11}$)/,"")}
+  else if(tipo==="cpf"||tipo==="cnpj"){chave=dig;chaveTxt=dig}
+  var valor=Number(p.total)||0,fc=p.frete_a_combinar&&!(Number(p.taxa)>0);
+  if(fc||p.a_pesar||valor<=0)return{modo:"chave",codigo:chaveTxt,valor:0};
+  var d=new Date(p.quando),z=function(n){return(n<10?"0":"")+n};
+  var dtxt=z(d.getDate())+z(d.getMonth()+1)+d.getFullYear();
+  var txid=("PED"+String(p.numero||"")+"D"+dtxt).replace(/[^A-Za-z0-9]/g,"").slice(0,25)||"***";
+  var conta=pixCampo("00","br.gov.bcb.pix")+pixCampo("01",chave)+pixCampo("02",pixLimpa("Pedido "+(p.numero||"")).slice(0,40));
+  var pl=pixCampo("00","01")+pixCampo("01","11")+pixCampo("26",conta)+pixCampo("52","0000")+pixCampo("53","986")+pixCampo("54",valor.toFixed(2))+pixCampo("58","BR")+pixCampo("59",(pixLimpa(x.nome).slice(0,25)||"RESTAURANTE"))+pixCampo("60",(pixLimpa(x.cidade).slice(0,15)||"SALGADO FILHO"))+pixCampo("62",pixCampo("05",txid))+"6304";
+  var crc=0xFFFF;
+  for(var i=0;i<pl.length;i++){crc^=pl.charCodeAt(i)<<8;for(var j=0;j<8;j++)crc=(crc&0x8000)?((crc<<1)^0x1021)&0xFFFF:(crc<<1)&0xFFFF}
+  return{modo:"completo",codigo:pl+crc.toString(16).toUpperCase().padStart(4,"0"),valor:valor};
+}
+function copiaPixPedido(id){var p=(S.meus||[]).filter(function(q){return q.id===id})[0];var x=p&&pixDoPedido(p);if(x)copiaPix(x.codigo)}
+
 /* ===== Meus pedidos ===== */
 function carregaMeus(){
   var tk=token();if(!tk){S.meus=null;return}
@@ -449,7 +471,8 @@ function vPedidos(){
     var fc=p.frete_a_combinar&&!(Number(p.taxa)>0);   // frete já definido pela equipe (taxa > 0) deixa de ser "a combinar"
     if(p.modo==="ENTREGA"&&fc)h+='<div class="linha"><span>Taxa de entrega</span><span>a combinar</span></div>';
     else if(p.modo==="ENTREGA"&&Number(p.taxa)>0)h+='<div class="linha"><span>Taxa de entrega</span><span>'+brl(Number(p.taxa))+'</span></div>';
-    h+='<div class="linha tot"><span>Total</span><span>'+brl(Number(p.total||0))+(p.a_pesar?' + pesagem':'')+(fc?' + frete':'')+'</span></div></div>';
+    h+='<div class="linha tot"><span>Total</span><span>'+brl(Number(p.total||0))+(p.a_pesar?' + pesagem':'')+(fc?' + frete':'')+'</span></div>'+
+    (function(){var x=pixDoPedido(p);if(!x)return'';return'<div class="peq" style="margin-top:8px">'+(x.modo==="chave"?'Pagamento por Pix: o valor final ainda será confirmado. Copie a chave e pague depois de confirmado.':'Pagamento por Pix: '+brl(x.valor))+'</div><button class="btn sec" onclick="copiaPixPedido('+p.id+')">📋 '+(x.modo==="chave"?'Copiar chave Pix':'Copiar Pix')+'</button>'})()+'</div>';
   });
   return h+'</div>';
 }
