@@ -63,6 +63,7 @@
   .chip.ok{background:var(--cl);color:var(--c)}
   .box{border:1px solid #ddd;border-radius:10px;padding:12px;margin:10px 0}
   .peq{font-size:12px;color:#777}
+  .item .dsc{display:block;font-size:12px;color:#777;font-weight:400;margin-top:3px;line-height:1.35}
   .rm{color:var(--c);background:none;border:0;font-size:13px;padding:0;cursor:pointer}
   .logo{width:38px;height:38px;border-radius:50%;margin-right:10px;vertical-align:middle;background:#fff}
   .barra{position:fixed;left:0;right:0;bottom:44px;max-width:480px;margin:0 auto;background:var(--c);color:#fff;display:flex;justify-content:space-between;align-items:center;padding:14px 18px;font-size:16px;cursor:pointer;z-index:4;box-shadow:0 -2px 8px rgba(0,0,0,.25)}
@@ -75,7 +76,7 @@
 <nav id="nav"></nav>
 <script>
 /* ===== Configuração ===== */
-var VERSAO="2026-11-29.7";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-11-29.8";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var BASE="https://boldsquid-n8n.cloudfy.live/webhook/app-pedidos/";
 var REST={
   familiar:{nome:"Restaurante Familiar",curto:"Familiar",cor:"#7a1f3d",claro:"#f6e6eb",logo:"logo-familiar.png",desc:"Almoço: marmitas e comida por quilo",zap:"554699877721"},
@@ -241,7 +242,7 @@ function vMenu(){
   var g=grupoPorCat(S.grupo)||gruposVisiveis()[0];
   if(!g)return h+'<div class="pad">Nenhum item disponível agora.</div>';
   g.itens.forEach(function(i){
-    h+='<div class="item" onclick="abrirItem(\''+js(i.chave)+'\')"><span>'+esc(i.nome)+'</span><span class="p">'+brl(i.preco)+'</span></div>';
+    h+='<div class="item" onclick="abrirItem(\''+js(i.chave)+'\')"><span>'+esc(i.nome)+(i.desc?'<small class="dsc">'+esc(i.desc)+'</small>':'')+'</span><span class="p">'+brl(i.preco)+'</span></div>';
   });
   return h;
 }
@@ -294,7 +295,7 @@ function vSheet(){
       '<textarea id="obs" rows="2" placeholder="Observação (opcional)" oninput="S.sheet.obs=this.value">'+esc(s.obs)+'</textarea>'+
       '<button class="btn" onclick="inserir()">Inserir no carrinho — '+brl(c.preco*s.qtd)+'</button><button class="btn sec" onclick="S.sheet=null;render()">Cancelar</button></div></div>';
   }
-  var h='<div class="sheetbg"><div class="sheet"><h2>'+esc(s.item.nome)+'</h2>';
+  var h='<div class="sheetbg"><div class="sheet"><h2>'+esc(s.item.nome)+'</h2>'+(s.item.desc?'<div class="peq" style="font-size:14px;margin-bottom:6px">'+esc(s.item.desc)+'</div>':'');
   if(s.buffet){
     h+='<div class="peq">Buffet de hoje — marque o que quer '+(s.quilo?'':'(opcional) ')+':</div>';
     CARD.cardapio_dia.itens.forEach(function(b){h+='<label class="ck"><input type="checkbox" '+(s.marcados.indexOf(b.id)>=0?"checked":"")+' onchange="marcar('+b.id+')"> '+esc(b.nome)+'</label>'});
