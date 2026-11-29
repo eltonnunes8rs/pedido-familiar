@@ -67,7 +67,7 @@
 <nav id="nav"></nav>
 <script>
 /* ===== Configuração ===== */
-var VERSAO="2026-11-29.5";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-11-29.6";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var BASE="https://boldsquid-n8n.cloudfy.live/webhook/app-pedidos/";
 var REST={
   familiar:{nome:"Restaurante Familiar",curto:"Familiar",cor:"#7a1f3d",claro:"#f6e6eb",logo:"logo-familiar.png",desc:"Almoço: marmitas e comida por quilo",zap:"554699877721"},
@@ -214,9 +214,16 @@ function abas(){
   if(CARD.quilo)a.splice(Math.min(1,a.length),0,{id:"__quilo",nome:"Por quilo"});
   return a;
 }
+/* Aba do cardápio: ao trocar, a lista começa no topo do grupo escolhido e a aba escolhida fica centralizada na barra */
+function centraAba(){
+  var t=document.querySelector(".tabs");if(!t)return;
+  var on=t.querySelector("button.on");if(!on)return;
+  t.scrollLeft=Math.max(0,on.offsetLeft-(t.clientWidth-on.offsetWidth)/2);
+}
+function trocaGrupo(id){S.grupo=id;render();window.scrollTo(0,0)}
 function vMenu(){
   var h='<header>Cardápio<small>'+esc(S.modo||"")+'</small></header><div class="tabs">';
-  abas().forEach(function(g){h+='<button class="'+(g.id===S.grupo?"on":"")+'" onclick="S.grupo=\''+g.id+'\';render()">'+esc(g.nome)+'</button>'});
+  abas().forEach(function(g){h+='<button class="'+(g.id===S.grupo?"on":"")+'" onclick="trocaGrupo(\''+g.id+'\')">'+esc(g.nome)+'</button>'});
   h+='</div>';
   if(S.grupo==="__quilo"){
     h+='<div class="aviso" style="background:#e8f1ff;color:#0b4ea2">Comida por quilo: o valor é definido na pesagem (hoje o kg está '+brl(CARD.quilo.preco_kg)+'). Você recebe o valor no WhatsApp.</div>'+
@@ -618,6 +625,7 @@ function render(){
   if(v==="menu"&&q>0&&!S.sheet){var tb=totais();h+='<div class="barra" onclick="ir(\'checkout\')"><span>🛒 '+q+(q===1?" item":" itens")+'</span><b>Fechar pedido</b><span>'+brl(tb.sub)+(tb.pend?'<small>+ pesagem</small>':'')+'</span></div>'}
   if(S.sheet)h+=vSheet();
   $("#app").innerHTML=h;
+  centraAba();
   if(v==="escolha"){$("#nav").innerHTML="";return}
   var tabs=[["home","Início"],["cart","Carrinho"+(q?" ("+q+")":"")],["pedidos","Pedidos"]];if(S.admin)tabs.push(["admin","Cardápio"]);
   $("#nav").innerHTML=tabs.map(function(t){var on=(v===t[0])||(t[0]==="home"&&(v==="menu"))||(t[0]==="cart"&&v==="checkout")||(t[0]==="pedidos"&&v==="done");return '<button class="'+(on?"on":"")+'" onclick="ir(\''+t[0]+'\')">'+t[1]+'</button>'}).join("");
