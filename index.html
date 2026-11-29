@@ -571,7 +571,9 @@ function adPreco(chave){
 function vAdItens(){
   var a=S.ad,h="";
   if(a.carregando||!a.cats)return '<p class="peq">Carregando…</p>';
-  a.cats.forEach(function(c){
+  var lista=a.cats.slice();
+  if(S.slug==="familiar"&&!lista.some(function(c){return c.categoria==="SOBREMESA"}))lista.push({categoria:"SOBREMESA",oculta:false,itens:[]});
+  lista.forEach(function(c){
     var aberta=a.aberta===c.categoria;
     h+='<div class="box" style="padding:0"><button class="rm" style="width:100%;text-align:left;padding:13px;font-size:15px" onclick="adAbre(\''+js(c.categoria)+'\')"><b>'+esc(nomeCat(c.categoria))+'</b> <span class="peq">('+c.itens.length+')'+(c.oculta?' · não aparece no app':'')+'</span> '+(aberta?'▲':'▼')+'</button>';
     if(aberta){h+='<div style="padding:0 13px 10px">';
@@ -579,9 +581,24 @@ function vAdItens(){
         var id="adp_"+String(i.chave).replace(/\W/g,"_");
         h+='<div style="padding:9px 0;border-top:1px solid #f0f0f0"><label class="ck" style="border:0;padding:0"><input type="checkbox" '+(i.ativo?"checked":"")+' onchange="adLiga(\''+js(i.chave)+'\',this.checked)"> <span'+(i.ativo?'':' style="color:#999;text-decoration:line-through"')+'>'+esc(i.nome)+'</span></label>'+
           '<div style="display:flex;gap:6px;margin-top:6px;align-items:center"><span class="peq">R$</span><input id="'+id+'" inputmode="decimal" value="'+(i.preco==null?'':String(i.preco).replace(".",","))+'" style="width:90px;padding:7px;font-size:15px"><button class="btn sec" style="width:auto;margin:0;padding:7px 12px;font-size:14px" onclick="adPreco(\''+js(i.chave)+'\')">Salvar preço</button>'+(i.preco_sabado?'<span class="peq">sáb. '+brl(Number(i.preco_sabado))+'</span>':'')+'</div></div>'});
+      if(S.slug==="familiar"&&c.categoria==="SOBREMESA")h+='<div style="padding:10px 0;border-top:1px solid #f0f0f0"><div class="peq"><b>+ Novo item de sobremesa</b></div><input id="adsn" placeholder="Nome (ex.: Pudim)" style="margin-top:6px"><div style="display:flex;gap:6px;margin-top:6px;align-items:center"><span class="peq">R$</span><input id="adsp" inputmode="decimal" placeholder="0,00" style="width:90px;padding:7px;font-size:15px"><button class="btn sec" style="width:auto;margin:0;padding:7px 12px;font-size:14px" onclick="adNovoSobremesa()">Adicionar</button></div></div>';
       h+='</div>'}
     h+='</div>'});
-  return h+'<div class="peq">Desmarcar tira o item do app e do robô (acabou). Marcar de novo traz de volta. Item novo: use o comando <b>cadastrar</b> no WhatsApp.</div>'}
+  return h+'<div class="peq">Desmarcar tira o item do app e do robô (acabou). Marcar de novo traz de volta. Item novo: na Sobremesa use o campo "Novo item"; nos outros grupos, o comando <b>cadastrar</b> no WhatsApp.</div>'}
+function adNovoSobremesa(){
+  var n=(document.getElementById("adsn")||{}).value||"",v=String((document.getElementById("adsp")||{}).value||"").replace(",",".").trim();
+  n=n.trim();S.ad.msg="";S.ad.erro="";
+  if(!n){S.ad.erro="Escreva o nome da sobremesa.";render();return}
+  if(!v||isNaN(Number(v))||Number(v)<=0){S.ad.erro="Digite um preço válido.";render();return}
+  post("admin-item-salvar",{token:token(),chave:"novo|SOBREMESA|"+n,preco:Number(v)}).then(function(r){
+    if(r&&r.ok){
+      var c=(S.ad.cats||[]).filter(function(x){return x.categoria==="SOBREMESA"})[0];
+      if(!c){c={categoria:"SOBREMESA",oculta:false,itens:[]};S.ad.cats.push(c)}
+      var ex=c.itens.filter(function(i){return i.chave===r.chave})[0];
+      if(ex){ex.nome=r.nome;ex.preco=r.preco;ex.ativo=true}else c.itens.push({chave:r.chave,nome:r.nome,preco:r.preco,preco_sabado:null,ativo:true});
+      S.ad.aberta="SOBREMESA";S.ad.msg="✅ "+r.nome+" cadastrada. Já aparece no cardápio.";track("admin_item_novo",{chave:r.chave})}
+    else S.ad.erro=r&&r.erro==="item_em_outro_grupo"?"Já existe um item com esse nome em outro grupo.":(r&&r.erro==="sem_permissao"?"Sem permissão.":"Não consegui cadastrar. Tente de novo.");
+    render()}).catch(function(){S.ad.erro="Não consegui cadastrar. Tente de novo.";render()})}
 function adCarrega(data,copiar){
   S.ad.carregando=true;S.ad.msg="";S.ad.erro="";render();
   var b={token:token(),data:data||hojeBR()};if(copiar)b.copiar_de=copiar;
