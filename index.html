@@ -67,7 +67,7 @@
 <nav id="nav"></nav>
 <script>
 /* ===== Configuração ===== */
-var VERSAO="2026-11-27.1";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-11-29.1";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var BASE="https://boldsquid-n8n.cloudfy.live/webhook/app-pedidos/";
 var REST={
   familiar:{nome:"Restaurante Familiar",curto:"Familiar",cor:"#7a1f3d",claro:"#f6e6eb",logo:"logo-familiar.png",desc:"Almoço: marmitas e comida por quilo",zap:"554699877721"},
@@ -236,13 +236,14 @@ function abrirItem(chave){
   var g=gruposVisiveis().filter(function(x){return x.itens.indexOf(it)>=0})[0];
   S.sheet={chave:chave,item:it,quilo:false,qtd:1,obs:"",marcados:[],buffet:(g&&g.categoria==="TAMANHO"&&temBuffet())};render();
 }
-function abrirQuilo(){S.sheet={chave:"quilo",item:{nome:"Comida por quilo",preco:null},quilo:true,qtd:1,obs:"",marcados:[],buffet:!!temBuffet()};render()}
+function abrirQuilo(){S.sheet={chave:"quilo",item:{nome:"Comida por quilo",preco:null},quilo:true,qtd:1,pessoas:1,obs:"",marcados:[],buffet:!!temBuffet()};render()}
 function vSheet(){
   var s=S.sheet,h='<div class="sheetbg"><div class="sheet"><h2>'+esc(s.item.nome)+'</h2>';
   if(s.buffet){
     h+='<div class="peq">Buffet de hoje — marque o que quer '+(s.quilo?'':'(opcional) ')+':</div>';
     CARD.cardapio_dia.itens.forEach(function(b){h+='<label class="ck"><input type="checkbox" '+(s.marcados.indexOf(b.id)>=0?"checked":"")+' onchange="marcar('+b.id+')"> '+esc(b.nome)+'</label>'});
   }
+  if(s.quilo)h+='<div class="peq" style="margin-top:12px"><b>Pessoas</b> (para quantas pessoas é esta marmita?)</div><div class="qty"><button onclick="mudaPes(-1)">−</button><span>'+s.pessoas+'</span><button onclick="mudaPes(1)">+</button></div>';
   if(!s.quilo)h+='<div class="qty"><button onclick="mudaQtd(-1)">−</button><span>'+s.qtd+'</span><button onclick="mudaQtd(1)">+</button></div>';
   h+='<textarea id="obs" rows="2" placeholder="Observação (opcional)" oninput="S.sheet.obs=this.value">'+esc(s.obs)+'</textarea>';
   var sub=s.quilo?"valor na pesagem":brl(s.item.preco*s.qtd);
@@ -250,12 +251,14 @@ function vSheet(){
   return h;
 }
 function marcar(id){var m=S.sheet.marcados,k=m.indexOf(id);if(k>=0)m.splice(k,1);else m.push(id)}
+function mudaPes(d){S.sheet.pessoas=Math.min(50,Math.max(1,S.sheet.pessoas+d));render()}
+function pesTxt(l){return l.quilo?"Para "+(l.pessoas||1)+((l.pessoas||1)>1?" pessoas":" pessoa"):""}
 function mudaQtd(d){S.sheet.qtd=Math.max(1,S.sheet.qtd+d);render()}
 function nomesMarcados(ids){var r=[];(CARD.cardapio_dia?CARD.cardapio_dia.itens:[]).forEach(function(b){if(ids.indexOf(b.id)>=0)r.push(b.nome)});return r}
 function inserir(){
   var s=S.sheet;
   if(s.quilo&&s.buffet&&s.marcados.length===0){alert("Marque pelo menos um item do buffet.");return}
-  S.cart.push({chave:s.chave,nome:s.item.nome,preco:s.item.preco,qtd:s.quilo?1:s.qtd,obs:s.obs.trim(),marcados:s.marcados.slice(),quilo:!!s.quilo});
+  S.cart.push({chave:s.chave,nome:s.item.nome,preco:s.item.preco,qtd:s.quilo?1:s.qtd,obs:s.obs.trim(),marcados:s.marcados.slice(),quilo:!!s.quilo,pessoas:s.quilo?s.pessoas:undefined});
   track("item_add",{nome:s.item.nome,quilo:!!s.quilo});S.sheet=null;salvar();render();
 }
 function vCart(){
@@ -263,7 +266,7 @@ function vCart(){
   if(!S.cart.length)return h+'<p>Seu carrinho está vazio.</p><button class="btn sec" onclick="ir(\''+(ABERTO?'menu':'home')+'\')">Ver o cardápio</button></div>';
   S.cart.forEach(function(l,k){
     var nm=nomesMarcados(l.marcados);
-    h+='<div class="box"><b>'+esc(l.nome)+'</b>'+(nm.length?'<div class="peq">'+esc(nm.join(", "))+'</div>':'')+(l.obs?'<div class="peq">Obs: '+esc(l.obs)+'</div>':'')+
+    h+='<div class="box"><b>'+esc(l.nome)+'</b>'+(nm.length?'<div class="peq">'+esc(nm.join(", "))+'</div>':'')+(l.quilo?'<div class="peq">'+pesTxt(l)+'</div>':'')+(l.obs?'<div class="peq">Obs: '+esc(l.obs)+'</div>':'')+
     (l.quilo?'<div class="linha"><button class="rm" onclick="cartQtd('+k+',-1)">Remover</button><span style="font-size:15px">valor na pesagem</span></div></div>'
       :'<div class="qty"><button onclick="cartQtd('+k+',-1)">−</button><span>'+l.qtd+'</span><button onclick="cartQtd('+k+',1)">+</button><span style="margin-left:auto;font-size:15px">'+brl(l.preco*l.qtd)+'</span></div></div>');
   });
@@ -281,7 +284,7 @@ function addBebida(chave){var b=itemPor(chave);if(!b)return;var ex=S.cart.filter
 function vCheckout(){
   var h='<header>Fechar pedido<small>'+esc(S.modo||"")+'</small></header><div class="pad">';
   h+='<div class="box"><b>Seu pedido</b>';
-  S.cart.forEach(function(l){var nm=nomesMarcados(l.marcados);h+='<div class="linha"><span>'+l.qtd+'x '+esc(l.nome)+'</span><span>'+(l.quilo?'a pesar':brl(l.preco*l.qtd))+'</span></div>'+(nm.length?'<div class="peq">'+esc(nm.join(", "))+'</div>':'')+(l.obs?'<div class="peq">Obs: '+esc(l.obs)+'</div>':'')});
+  S.cart.forEach(function(l){var nm=nomesMarcados(l.marcados);h+='<div class="linha"><span>'+l.qtd+'x '+esc(l.nome)+'</span><span>'+(l.quilo?'a pesar':brl(l.preco*l.qtd))+'</span></div>'+(nm.length?'<div class="peq">'+esc(nm.join(", "))+'</div>':'')+(l.quilo?'<div class="peq">'+pesTxt(l)+'</div>':'')+(l.obs?'<div class="peq">Obs: '+esc(l.obs)+'</div>':'')});
   h+='<button class="rm" onclick="ir(\'cart\')">Alterar itens</button></div>';
   if(S.modo==="Entrega"){
     h+='<h2>Endereço</h2>';
@@ -340,18 +343,18 @@ function finalizar(){
   if(!S.chave)S.chave=String(Date.now())+Math.random().toString(36).slice(2,8);
   var t=totais();
   var dados={chave:S.chave,nome:S.nome||S.nomeDig.trim(),modo:S.modo,pag:S.pag,troco:S.troco,talheres:S.talh,
-    itens:S.cart.map(function(l){return l.quilo?{k:"quilo",marcados:l.marcados,obs:l.obs}:{k:"item",chave:l.chave,qtd:l.qtd,obs:l.obs,marcados:l.marcados}})};
+    itens:S.cart.map(function(l){return l.quilo?{k:"quilo",marcados:l.marcados,obs:pesTxt(l)+(l.obs?" — "+l.obs:"")}:{k:"item",chave:l.chave,qtd:l.qtd,obs:l.obs,marcados:l.marcados}})};
   if(S.modo==="Entrega"){dados.end={rua:S.end.rua,num:S.end.num,comp:S.end.comp};if(S.end.local==="combinar")dados.combinar=true;else dados.local_id=Number(S.end.local)}
   S.enviando=true;render();
   post("pedido",{token:token(),dados:dados}).then(function(r){
     S.enviando=false;
-    if(r&&r.ok){track("enviou",{numero:r.numero,modo:S.modo,pag:S.pag});if(!S.nome&&S.nomeDig){S.nome=S.nomeDig.trim();lsSet("pf_nome",S.nome)}S.chave=null;concluir(r.numero,t);return}
+    if(r&&r.ok){track("enviou",{numero:r.numero,modo:S.modo,pag:S.pag});if(!S.nome&&S.nomeDig){S.nome=S.nomeDig.trim();lsSet("pf_nome",S.nome)}S.chave=null;concluir(r.numero,t,r.pix);return}
     if(r&&r.motivo==="sessao_invalida"){delete TOK[S.slug];lsSet("pf_tok",JSON.stringify(TOK));S.loginPasso="tel";S.msg="Entre de novo com o seu telefone.";ir("login");return}
     track("erro_pedido",{motivo:(r&&r.motivo)||"sem_resposta"});alert(msgErro(r&&r.motivo));render();
   }).catch(function(){S.enviando=false;alert(msgErro());render()});
 }
-function concluir(num,t){
-  S.ultimo={numero:num,total:t.total,pend:t.pend,modo:S.modo,combinar:combinar()};
+function concluir(num,t,pix){
+  S.ultimo={numero:num,total:t.total,pend:t.pend,modo:S.modo,combinar:combinar(),pix:pix||null};
   if(S.modo==="Entrega"&&S.end.local&&S.end.rua)salvaEndBanco();
   S.cart=[];S.talh=0;salvar();ir("done");
 }
@@ -405,7 +408,21 @@ function vDone(){
   var p=S.ultimo;
   return '<header>Pedido enviado ✅</header><div class="pad"><h2>Pedido #'+p.numero+' recebido</h2><p>Já está no sistema e na impressora da cozinha. Você vai receber uma cópia no WhatsApp.</p>'+
   '<div class="box"><div class="linha tot" style="border:0;margin:0;padding:0"><span>Total</span><span>'+brl(p.total)+(p.pend?' + pesagem':'')+(p.combinar?' + frete':'')+'</span></div>'+(p.pend?'<div class="peq">O valor da comida por quilo sai na pesagem; avisamos no WhatsApp.</div>':'')+(p.combinar?'<div class="peq">O valor do frete combinamos com você no WhatsApp.</div>':'')+'</div>'+
+  vPix(p.pix)+
   '<button class="btn" onclick="ir(\'pedidos\')">Ver meus pedidos</button></div>';
+}
+function vPix(x){
+  if(!x||!x.codigo)return'';
+  var chave=x.modo==="chave";
+  return '<div class="box"><b>💳 Pagamento por Pix</b><div class="peq">'+(chave?'O valor final ainda será confirmado por nós. Depois de confirmado, pague nesta chave e mande o comprovante no WhatsApp.':'Valor: '+brl(x.valor)+'. Copie o código e cole em “Pix Copia e Cola” no app do seu banco.')+'</div>'+
+  '<textarea readonly rows="'+(chave?1:4)+'" id="pixcod" style="font-size:12px;word-break:break-all">'+esc(x.codigo)+'</textarea>'+
+  '<button class="btn sec" onclick="copiaPix()">'+(chave?'Copiar chave':'Copiar código Pix')+'</button></div>';
+}
+function copiaPix(){
+  var t=S.ultimo&&S.ultimo.pix?S.ultimo.pix.codigo:"";
+  function ok(){alert("Copiado!")}
+  function velho(){var e=document.getElementById("pixcod");if(e){e.select();e.setSelectionRange(0,99999);try{document.execCommand("copy");ok()}catch(x){}}}
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(ok).catch(velho);else velho();
 }
 /* ===== Meus pedidos ===== */
 function carregaMeus(){
