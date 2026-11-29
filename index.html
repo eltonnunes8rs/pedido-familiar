@@ -67,7 +67,7 @@
 <nav id="nav"></nav>
 <script>
 /* ===== Configuração ===== */
-var VERSAO="2026-11-29.2";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-11-29.3";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var BASE="https://boldsquid-n8n.cloudfy.live/webhook/app-pedidos/";
 var REST={
   familiar:{nome:"Restaurante Familiar",curto:"Familiar",cor:"#7a1f3d",claro:"#f6e6eb",logo:"logo-familiar.png",desc:"Almoço: marmitas e comida por quilo",zap:"554699877721"},
@@ -446,9 +446,10 @@ function vPedidos(){
       var pes=i.a_pesar===true||i.sem_valor===true;
       h+='<div class="linha"><span>'+(i.qtd||1)+'x '+esc(i.nome||"")+'</span><span>'+(pes?'a pesar':brl(Number(i.subtotal||0)))+'</span></div>';
     });
-    if(p.modo==="ENTREGA"&&p.frete_a_combinar)h+='<div class="linha"><span>Taxa de entrega</span><span>a combinar</span></div>';
+    var fc=p.frete_a_combinar&&!(Number(p.taxa)>0);   // frete já definido pela equipe (taxa > 0) deixa de ser "a combinar"
+    if(p.modo==="ENTREGA"&&fc)h+='<div class="linha"><span>Taxa de entrega</span><span>a combinar</span></div>';
     else if(p.modo==="ENTREGA"&&Number(p.taxa)>0)h+='<div class="linha"><span>Taxa de entrega</span><span>'+brl(Number(p.taxa))+'</span></div>';
-    h+='<div class="linha tot"><span>Total</span><span>'+brl(Number(p.total||0))+(p.a_pesar?' + pesagem':'')+(p.frete_a_combinar?' + frete':'')+'</span></div></div>';
+    h+='<div class="linha tot"><span>Total</span><span>'+brl(Number(p.total||0))+(p.a_pesar?' + pesagem':'')+(fc?' + frete':'')+'</span></div></div>';
   });
   return h+'</div>';
 }
