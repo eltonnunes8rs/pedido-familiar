@@ -76,7 +76,7 @@
 <nav id="nav"></nav>
 <script>
 /* ===== Configuração ===== */
-var VERSAO="2026-11-29.9";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-11-29.10";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var BASE="https://boldsquid-n8n.cloudfy.live/webhook/app-pedidos/";
 var REST={
   familiar:{nome:"Restaurante Familiar",curto:"Familiar",cor:"#7a1f3d",claro:"#f6e6eb",logo:"logo-familiar.png",desc:"Almoço: marmitas e comida por quilo",zap:"554699877721"},
@@ -142,7 +142,14 @@ function confereVersao(){
   if(location.protocol!=="https:")return;
   fetch("index.html?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){
     var m=t.match(/var VERSAO="([^"]+)"/);
-    if(m&&m[1]!==VERSAO&&!NOVA){NOVA=true;render()}
+    if(m&&m[1]!==VERSAO&&!NOVA){
+      NOVA=true;
+      var ja="";try{ja=sessionStorage.getItem("recarga")||""}catch(e){}
+      if(ja!==m[1]&&!(S.cart&&S.cart.length)){   // 1ª vez nesta sessão e sem pedido em andamento: atualiza sozinho
+        try{sessionStorage.setItem("recarga",m[1])}catch(e){}
+        atualizaApp();return;
+      }
+      render()}
   }).catch(function(){});
 }
 function atualizaApp(){
@@ -709,7 +716,7 @@ function render(){
   if(!r)r=lsGet("pf_ultimo","");
   if(r&&REST[r])escolher(r);else render();
 })();
-if("serviceWorker" in navigator&&location.protocol==="https:"){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}
+if("serviceWorker" in navigator&&location.protocol==="https:"){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).catch(function(){})})}
 </script>
 </body>
 </html>
