@@ -593,6 +593,7 @@ function adNovoSobremesa(){
   post("admin-item-salvar",{token:token(),chave:"novo|SOBREMESA|"+n,preco:Number(v)}).then(function(r){
     if(r&&r.ok){
       var c=(S.ad.cats||[]).filter(function(x){return x.categoria==="SOBREMESA"})[0];
+      if(!S.ad.cats)S.ad.cats=[];
       if(!c){c={categoria:"SOBREMESA",oculta:false,itens:[]};S.ad.cats.push(c)}
       var ex=c.itens.filter(function(i){return i.chave===r.chave})[0];
       if(ex){ex.nome=r.nome;ex.preco=r.preco;ex.ativo=true}else c.itens.push({chave:r.chave,nome:r.nome,preco:r.preco,preco_sabado:null,ativo:true});
@@ -630,6 +631,13 @@ function adCopia(){
   function ok(){S.ad.msg="📋 Mensagem copiada. Cole no grupo do WhatsApp.";render()}
   try{navigator.clipboard.writeText(t).then(ok).catch(adSel)}catch(e){adSel()}}
 function adSel(){var e=document.getElementById("admsg");if(e){e.focus();e.select();S.ad.msg="Selecione e copie o texto."}}
+/* Grupo Sobremesa (Familiar): itens já cadastrados + "Novo item", logo abaixo do Buffet. Não faz parte do buffet do dia: é um grupo próprio do cardápio. */
+function vAdSobremesa(){
+  var c=(S.ad.cats||[]).filter(function(x){return x.categoria==="SOBREMESA"})[0],h='<h2 style="margin-top:16px">Sobremesa'+(c?' ('+c.itens.length+')':'')+'</h2>';
+  if(c&&c.itens.length){c.itens.forEach(function(i){h+='<div class="linha"><span'+(i.ativo?'':' style="color:#999;text-decoration:line-through"')+'>'+esc(i.nome)+'</span><span>'+(i.preco==null?'':brl(Number(i.preco)))+'</span></div>'});h+='<div class="peq">Para ligar/desligar ou mudar o preço: aba Itens e preços → Sobremesa.</div>'}
+  else h+='<div class="peq">Ainda não tem sobremesa cadastrada.</div>';
+  h+='<div style="padding:8px 0"><div class="peq"><b>+ Novo item de sobremesa</b></div><input id="adsn" placeholder="Nome (ex.: Pudim)" style="margin-top:6px"><div style="display:flex;gap:6px;margin-top:6px;align-items:center"><span class="peq">R$</span><input id="adsp" inputmode="decimal" placeholder="0,00" style="width:90px;padding:7px;font-size:15px"><button class="btn sec" style="width:auto;margin:0;padding:7px 12px;font-size:14px" onclick="adNovoSobremesa()">Adicionar</button></div></div>';
+  return h}
 function vAdCardapio(){
   var a=S.ad,c=a.cardapio,h="";
   if(a.carregando||!c)return '<p class="peq">Carregando…</p>';
@@ -646,6 +654,7 @@ function vAdCardapio(){
       else if(!i.marcado&&i.visto)dica="visto em "+String(i.visto).slice(5).split("-").reverse().join("/")}
     h+='<label class="ck"><input type="checkbox" '+(i.marcado?"checked":"")+' onchange="adTog('+ii+',this.checked)"> '+esc(i.nome)+(i.novo?' <small>(novo)</small>':'')+(i.acabou?' <small>(acabou)</small>':'')+(dica?' <small style="color:#777">· '+esc(dica)+'</small>':'')+'</label>'});
   h+='<div style="margin-top:8px"><input id="adnv" placeholder="+ novo item" style="padding:8px;width:60%;font-size:15px"> <button class="btn sec" style="display:inline-block;width:auto;margin:0;padding:8px 12px;font-size:14px" onclick="adNovo()">Adicionar</button></div>';
+  h+=vAdSobremesa();
   h+='<button class="btn" onclick="adSalvar()">'+(a.salvando?"Salvando…":(c.salvo?"Salvar alterações":"Salvar cardápio"))+'</button>';
   if(c.mensagem)h+='<h2>Mensagem do WhatsApp</h2><textarea id="admsg" readonly style="width:100%;height:320px;font-size:14px">'+esc(c.mensagem)+'</textarea><button class="btn sec" onclick="adCopia()">Copiar mensagem</button>';
   else h+='<div class="peq">Depois de salvar, a mensagem aparece aqui para copiar.</div>';
