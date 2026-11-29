@@ -67,7 +67,7 @@
 <nav id="nav"></nav>
 <script>
 /* ===== Configuração ===== */
-var VERSAO="2026-11-29.1";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-11-29.2";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var BASE="https://boldsquid-n8n.cloudfy.live/webhook/app-pedidos/";
 var REST={
   familiar:{nome:"Restaurante Familiar",curto:"Familiar",cor:"#7a1f3d",claro:"#f6e6eb",logo:"logo-familiar.png",desc:"Almoço: marmitas e comida por quilo",zap:"554699877721"},
@@ -314,8 +314,8 @@ function vCheckout(){
   return h+'<button class="btn" onclick="finalizar()">'+(S.enviando?"Enviando…":"Enviar pedido")+'</button><button class="btn sec" onclick="ir(\'menu\')">Voltar ao cardápio</button></div>';
 }
 function usaEnd(k){var e=S.enderecos[k];S.end={apelido:e.apelido||"",local:e.local_id?String(e.local_id):"",rua:e.rua||"",num:e.num||"",comp:e.comp||""};salvar();render()}
-function endParaBanco(e){return{apelido:String(e.apelido||(e.rua+" "+e.num)).trim().slice(0,40),local_id:(e.local&&e.local!=="combinar")?e.local:"",bairro:(localSel()||{}).nome||"",endereco:JSON.stringify({rua:e.rua||"",num:e.num||"",comp:e.comp||""})}}
-function endDoBanco(x){var o={rua:"",num:"",comp:""};try{o=JSON.parse(x.endereco)}catch(e){o.rua=String(x.endereco||"")}return{apelido:x.apelido||"",local_id:x.local_id||"",rua:o.rua||"",num:o.num||"",comp:o.comp||""}}
+function endParaBanco(e){return{apelido:String(e.apelido||(e.rua+" "+e.num)).trim().slice(0,40),local_id:(e.local&&e.local!=="combinar")?e.local:"",bairro:e.local==="combinar"?"combinar":((localSel()||{}).nome||""),endereco:JSON.stringify({rua:e.rua||"",num:e.num||"",comp:e.comp||""})}}
+function endDoBanco(x){var o={rua:"",num:"",comp:""};try{o=JSON.parse(x.endereco)}catch(e){o.rua=String(x.endereco||"")}return{apelido:x.apelido||"",local_id:x.local_id||"combinar",rua:o.rua||"",num:o.num||"",comp:o.comp||""}}
 function carregaEnderecos(){
   var tk=token();if(!tk)return;
   post("enderecos",{token:tk,acao:"listar"}).then(function(r){if(r&&r.ok&&Array.isArray(r.lista)){S.enderecos=r.lista.map(endDoBanco);S.convenio=r.convenio===true;if(S.convenio)S.pag="Convênio";else if(S.pag==="Convênio")S.pag="Pix";if(S.view==="checkout")render()}}).catch(function(){})}
