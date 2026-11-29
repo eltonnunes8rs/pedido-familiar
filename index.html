@@ -76,7 +76,7 @@
 <nav id="nav"></nav>
 <script>
 /* ===== Configuração ===== */
-var VERSAO="2026-11-29.11";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-11-30.1";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var BASE="https://boldsquid-n8n.cloudfy.live/webhook/app-pedidos/";
 var REST={
   familiar:{nome:"Restaurante Familiar",curto:"Familiar",cor:"#7a1f3d",claro:"#f6e6eb",logo:"logo-familiar.png",desc:"Almoço: marmitas e comida por quilo",zap:"554699877721"},
@@ -587,11 +587,38 @@ function vAdItens(){
       c.itens.forEach(function(i){
         var id="adp_"+String(i.chave).replace(/\W/g,"_");
         h+='<div style="padding:9px 0;border-top:1px solid #f0f0f0"><label class="ck" style="border:0;padding:0"><input type="checkbox" '+(i.ativo?"checked":"")+' onchange="adLiga(\''+js(i.chave)+'\',this.checked)"> <span'+(i.ativo?'':' style="color:#999;text-decoration:line-through"')+'>'+esc(i.nome)+'</span></label>'+
+          '<div style="display:flex;gap:6px;margin-top:6px;align-items:center"><input id="adr_'+String(i.chave).replace(/\W/g,"_")+'" value="'+esc(i.nome)+'" style="flex:1;min-width:0;padding:7px;font-size:15px"><button class="btn sec" style="width:auto;margin:0;padding:7px 12px;font-size:14px" onclick="adRenomeia(\''+js(i.chave)+'\')">Salvar nome</button></div>'+
           '<div style="display:flex;gap:6px;margin-top:6px;align-items:center"><span class="peq">R$</span><input id="'+id+'" inputmode="decimal" value="'+(i.preco==null?'':String(i.preco).replace(".",","))+'" style="width:90px;padding:7px;font-size:15px"><button class="btn sec" style="width:auto;margin:0;padding:7px 12px;font-size:14px" onclick="adPreco(\''+js(i.chave)+'\')">Salvar preço</button>'+(i.preco_sabado?'<span class="peq">sáb. '+brl(Number(i.preco_sabado))+'</span>':'')+'</div></div>'});
-      if(S.slug==="familiar"&&c.categoria==="SOBREMESA")h+='<div style="padding:10px 0;border-top:1px solid #f0f0f0"><div class="peq"><b>+ Novo item de sobremesa</b></div><input id="adsn" placeholder="Nome (ex.: Pudim)" style="margin-top:6px"><div style="display:flex;gap:6px;margin-top:6px;align-items:center"><span class="peq">R$</span><input id="adsp" inputmode="decimal" placeholder="0,00" style="width:90px;padding:7px;font-size:15px"><button class="btn sec" style="width:auto;margin:0;padding:7px 12px;font-size:14px" onclick="adNovoSobremesa()">Adicionar</button></div></div>';
+      h+=adFormNovo(c.categoria,false);
       h+='</div>'}
     h+='</div>'});
-  return h+'<div class="peq">Desmarcar tira o item do app e do robô (acabou). Marcar de novo traz de volta. Item novo: na Sobremesa use o campo "Novo item"; nos outros grupos, o comando <b>cadastrar</b> no WhatsApp.</div>'}
+  h+='<div class="box" style="padding:0"><button class="rm" style="width:100%;text-align:left;padding:13px;font-size:15px" onclick="adAbre(\'__novogrupo\')"><b>+ Criar grupo novo</b> '+(a.aberta==="__novogrupo"?'▲':'▼')+'</button>'+(a.aberta==="__novogrupo"?'<div style="padding:0 13px 10px">'+adFormNovo("",true)+'</div>':'')+'</div>';
+  return h+'<div class="peq">Desmarcar tira o item do app e do robô (acabou). Marcar de novo traz de volta. Mudar o nome não afeta pedidos antigos nem o robô. Item e grupo novos aparecem no app na hora.</div>'}
+function adFormNovo(cat,grupo){
+  var k=grupo?"g":String(cat).replace(/\W/g,"_");
+  return '<div style="padding:10px 0;border-top:1px solid #f0f0f0"><div class="peq"><b>'+(grupo?'Novo grupo com o 1º item':'+ Novo item em '+esc(nomeCat(cat)))+'</b></div>'+
+   (grupo?'<input id="angr_g" placeholder="Nome do grupo (ex.: Sucos)" style="margin-top:6px">':'')+
+   '<input id="ann_'+k+'" placeholder="Nome do item" style="margin-top:6px"><input id="and_'+k+'" placeholder="Descrição (opcional)" style="margin-top:6px"><div style="display:flex;gap:6px;margin-top:6px;align-items:center"><span class="peq">R$</span><input id="anp_'+k+'" inputmode="decimal" placeholder="0,00" style="width:90px;padding:7px;font-size:15px"><button class="btn sec" style="width:auto;margin:0;padding:7px 12px;font-size:14px" onclick="adNovoItem(\''+js(cat)+'\','+(grupo?'true':'false')+')">Adicionar</button></div></div>'}
+function adNovoItem(cat,grupo){
+  var k=grupo?"g":String(cat).replace(/\W/g,"_"),v=function(i){return String((document.getElementById(i)||{}).value||"").replace(/\|/g," ").trim()};
+  var n=v("ann_"+k),d=v("and_"+k),p=v("anp_"+k).replace(",","."),g=grupo?v("angr_g"):"";
+  S.ad.msg="";S.ad.erro="";
+  if(grupo&&!g){S.ad.erro="Escreva o nome do grupo.";render();return}
+  if(!n){S.ad.erro="Escreva o nome do item.";render();return}
+  if(!p||isNaN(Number(p))||Number(p)<=0){S.ad.erro="Digite um preço válido.";render();return}
+  post("admin-item-salvar",{token:token(),chave:(grupo?"novogrupo|"+g:"novo|"+cat)+"|"+n+"|"+d,preco:Number(p)}).then(function(r){
+    if(r&&r.ok){S.ad.msg="✅ "+r.nome+" adicionado.";track("admin_item_novo",{chave:r.chave});S.ad.cats=null;S.ad.aberta=grupo?"":cat;adItens()}
+    else{var m={nome_repetido:"Já existe um item com esse nome nesse grupo.",item_em_outro_grupo:"Esse nome já existe em outro grupo.",grupo_ja_existe:"Esse grupo já existe.",sem_permissao:"Sem permissão.",grupo_invalido:"Nome de grupo não permitido."};
+      S.ad.erro=m[r&&r.erro]||"Não consegui adicionar. Confira os dados.";render()}}).catch(function(){S.ad.erro="Não consegui falar com o servidor.";render()})}
+function adRenomeia(chave){
+  var e=document.getElementById("adr_"+chave.replace(/\W/g,"_"));if(!e)return;
+  var n=String(e.value||"").replace(/\|/g," ").trim();
+  if(!n){S.ad.erro="Escreva o nome.";render();return}
+  S.ad.msg="";S.ad.erro="";
+  post("admin-item-salvar",{token:token(),chave:"renomear|"+chave+"|"+n}).then(function(r){
+    if(r&&r.ok){var it=adAchaItem(chave);if(it)it.nome=r.nome;S.ad.msg="✅ Nome mudado para "+r.nome+".";track("admin_item_nome",{chave:chave})}
+    else S.ad.erro=r&&r.erro==="nome_repetido"?"Já existe um item com esse nome.":"Não consegui mudar o nome.";
+    render()}).catch(function(){S.ad.erro="Não consegui falar com o servidor.";render()})}
 function adNovoSobremesa(){
   var n=(document.getElementById("adsn")||{}).value||"",v=String((document.getElementById("adsp")||{}).value||"").replace(",",".").trim();
   n=n.trim();S.ad.msg="";S.ad.erro="";

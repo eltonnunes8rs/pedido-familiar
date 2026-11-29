@@ -1,6 +1,6 @@
 /* Service worker mínimo: guarda só a "casca" (página e ícones) e SEMPRE busca a página nova.
    Cardápio e pedido nunca vêm de cache (são chamadas ao n8n em outro endereço). */
-var CACHE = "pedidos-familiar-casca-5";
+var CACHE = "pedidos-familiar-casca-6";
 var CASCA = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png"];
 self.addEventListener("install", function (e) {
   self.skipWaiting();
