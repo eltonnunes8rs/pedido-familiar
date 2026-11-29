@@ -46,6 +46,14 @@
   .qty{display:flex;align-items:center;gap:18px;margin:10px 0}
   .qty button{width:44px;height:44px;border-radius:50%;border:2px solid var(--c);background:#fff;color:var(--c);font-size:24px}
   .qty span{font-size:20px;min-width:24px;text-align:center}
+  .ac-sec{margin:14px 0 4px;font-weight:bold;font-size:15px}
+  .ac-op{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid #f0f0f0}
+  .ac-op>span:first-child{flex:1;font-size:15px}
+  .ac-op small{display:block;font-size:11px;color:#777}
+  .ac-op button{width:36px;height:36px;border-radius:50%;border:2px solid var(--c);background:#fff;color:var(--c);font-size:20px;line-height:1;padding:0}
+  .ac-op button:disabled{opacity:.3}
+  .ac-op b{min-width:20px;text-align:center}
+  .ac-res{background:var(--cl);border-radius:10px;padding:10px;margin:12px 0;font-size:13px}
   textarea,input,select{width:100%;padding:12px;border:1px solid #bbb;border-radius:8px;font-size:15px;margin:6px 0;font-family:inherit}
   label.ck{display:flex;align-items:center;gap:10px;padding:11px 4px;border-bottom:1px solid #f0f0f0;font-size:16px}
   label.ck input{width:22px;height:22px;margin:0}
@@ -67,13 +75,13 @@
 <nav id="nav"></nav>
 <script>
 /* ===== Configuração ===== */
-var VERSAO="2026-11-29.6";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-11-29.7";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var BASE="https://boldsquid-n8n.cloudfy.live/webhook/app-pedidos/";
 var REST={
   familiar:{nome:"Restaurante Familiar",curto:"Familiar",cor:"#7a1f3d",claro:"#f6e6eb",logo:"logo-familiar.png",desc:"Almoço: marmitas e comida por quilo",zap:"554699877721"},
   esquinao:{nome:"Esquinão Lanchonete",curto:"Esquinão",cor:"#a87a00",claro:"#fbf3d6",logo:"logo-esquinao.png",desc:"Lanches, porções, pastéis e bebidas",zap:"554699044193"}
 };
-var NOMES_CAT={TAMANHO:"Marmitas",BEBIDA:"Bebidas",HAMBURGUER:"Hambúrguer",HAMBURGUER_GOURMET:"Hambúrguer gourmet",LANCHE:"Lanches",PASTEL:"Pastéis",PORCAO:"Porções",SALGADO:"Salgados",ADICIONAL_LANCHE:"Adicionais",PRATO_EXECUTIVO:"Pratos",PARMEGIANA:"Parmegiana",KIDS:"Kids",PIZZA:"Pizzas"};
+var NOMES_CAT={TAMANHO:"Marmitas",BEBIDA:"Bebidas",HAMBURGUER:"Hambúrguer",HAMBURGUER_GOURMET:"Hambúrguer gourmet",LANCHE:"Lanches",PASTEL:"Pastéis",PORCAO:"Porções",SALGADO:"Salgados",ADICIONAL_LANCHE:"Adicionais",PRATO_EXECUTIVO:"Pratos",PARMEGIANA:"Parmegiana",KIDS:"Kids",PIZZA:"Pizzas",ACAI:"Açaí",ACAI_FRUTA:"Açaí — frutas",ACAI_CALDA:"Açaí — caldas",ACAI_OUTROS:"Açaí — outros",ACAI_EXTRA:"Açaí — extras"};
 function nomeCat(c){return NOMES_CAT[c]||(c.charAt(0)+c.slice(1).toLowerCase().replace(/_/g," "))}
 
 /* ===== Estado e armazenamento (tudo protegido: se o navegador bloquear, o app continua) ===== */
@@ -241,14 +249,52 @@ function temBuffet(){return CARD&&CARD.cardapio_dia&&CARD.cardapio_dia.itens&&CA
 function abrirItem(chave){
   var it=itemPor(chave);if(!it)return;
   var g=gruposVisiveis().filter(function(x){return x.itens.indexOf(it)>=0})[0];
+  if(g&&g.categoria==="ACAI"&&CARD.acai){S.sheet={chave:chave,item:it,quilo:false,acai:true,sel:[],qtd:1,obs:"",marcados:[],buffet:false};render();return}
   var buf=!!(g&&g.categoria==="TAMANHO"&&temBuffet());
   // Marmitas P e M do Familiar já abrem com todo o buffet do dia marcado: o cliente só desmarca o que não quer
   var todos=(buf&&S.slug==="familiar")?CARD.cardapio_dia.itens.map(function(b){return b.id}):[];
   S.sheet={chave:chave,item:it,quilo:false,qtd:1,obs:"",marcados:todos,buffet:buf};render();
 }
 function abrirQuilo(){S.sheet={chave:"quilo",item:{nome:"Comida por quilo",preco:null},quilo:true,qtd:1,pessoas:1,obs:"",marcados:[],buffet:!!temBuffet()};render()}
+/* ===== Açaí (Esquinão): tamanho + acompanhamentos. Aqui é só PRÉVIA do preço; quem vale é o banco (mr_app_acai_calc) ===== */
+function acaiOps(){var a=CARD.acai||{},m={};[["frutas",1],["caldas",2],["outros",2],["extras",3]].forEach(function(x){(a[x[0]]||[]).forEach(function(o){m[o.chave]={nome:o.nome,preco:Number(o.preco),grp:x[1]}})});return m}
+function acaiCalc(base,sel){
+  var m=acaiOps(),a=CARD.acai||{},cota={1:Number(a.gratis_fruta),2:Number(a.gratis_outros),3:0},g={1:[],2:[],3:[]},extra=0,usa={1:0,2:0,3:0};
+  sel.forEach(function(c,i){var o=m[c];if(o)g[o.grp].push({c:c,p:o.preco,i:i})});
+  [1,2,3].forEach(function(k){g[k].sort(function(x,y){return y.p-x.p||x.i-y.i}).forEach(function(o,n){if(n<cota[k])usa[k]++;else extra+=o.p})});
+  return{preco:base+extra,extra:extra,usa:usa,cota:cota}
+}
+function acaiTxt(sel){
+  var m=acaiOps(),sec={1:{},2:{},3:{}},ord={1:[],2:[],3:[]},t=[],nm=["","Fruta","Caldas/outros","Extras"];
+  sel.forEach(function(c){var o=m[c];if(!o)return;if(!sec[o.grp][c]){sec[o.grp][c]=0;ord[o.grp].push(c)}sec[o.grp][c]++});
+  [1,2,3].forEach(function(k){if(ord[k].length)t.push(nm[k]+": "+ord[k].map(function(c){return m[c].nome+(sec[k][c]>1?" ×"+sec[k][c]:"")}).join(", "))});
+  return t.join(" · ")||"Sem acompanhamentos";
+}
+function acaiRender(){var e=document.querySelector(".sheet"),y=e?e.scrollTop:0;render();e=document.querySelector(".sheet");if(e)e.scrollTop=y}
+function acaiMais(c){if(S.sheet.sel.length>=20){alert("No máximo 20 acompanhamentos por copo.");return}S.sheet.sel.push(c);acaiRender()}
+function acaiMenos(c){var k=S.sheet.sel.lastIndexOf(c);if(k>=0)S.sheet.sel.splice(k,1);acaiRender()}
+function vAcai(s){
+  var a=CARD.acai,n=function(c){return s.sel.filter(function(x){return x===c}).length},h="";
+  var secs=[["Frutas","frutas","1 grátis; a 2ª em diante "],["Caldas","caldas","2 grátis (caldas ou outros); depois "],["Outros","outros","divide os 2 grátis com as caldas; depois "],["Extras","extras","sempre pagos: "]];
+  secs.forEach(function(x){
+    if(!(a[x[1]]||[]).length)return;
+    h+='<div class="ac-sec">'+x[0]+'</div>';
+    a[x[1]].forEach(function(o){h+='<div class="ac-op"><span>'+esc(o.nome)+'<small>'+x[2]+brl(o.preco)+' cada</small></span><button onclick="acaiMenos(\''+js(o.chave)+'\')" '+(n(o.chave)?"":"disabled")+'>−</button><b>'+n(o.chave)+'</b><button onclick="acaiMais(\''+js(o.chave)+'\')">+</button></div>'});
+  });
+  var c=acaiCalc(s.item.preco,s.sel);
+  h+='<div class="ac-res">Grátis usados: fruta '+c.usa[1]+'/'+c.cota[1]+' · caldas/outros '+c.usa[2]+'/'+c.cota[2]+'<br>'+(c.extra>0?'Acompanhamentos pagos a mais: <b>'+brl(c.extra)+'</b> por copo':'Nenhum acompanhamento pago a mais')+'</div>';
+  return h;
+}
 function vSheet(){
-  var s=S.sheet,h='<div class="sheetbg"><div class="sheet"><h2>'+esc(s.item.nome)+'</h2>';
+  var s=S.sheet;
+  if(s.acai){
+    var c=acaiCalc(s.item.preco,s.sel);
+    return '<div class="sheetbg"><div class="sheet"><h2>'+esc(s.item.nome)+' — '+brl(s.item.preco)+'</h2><div class="peq">Acompanhamentos grátis: 1 fruta e 2 (caldas ou outros). Pode repetir o mesmo item, mas cada um conta nos grátis.</div>'+vAcai(s)+
+      '<div class="qty"><button onclick="mudaQtd(-1)">−</button><span>'+s.qtd+'</span><button onclick="mudaQtd(1)">+</button></div>'+
+      '<textarea id="obs" rows="2" placeholder="Observação (opcional)" oninput="S.sheet.obs=this.value">'+esc(s.obs)+'</textarea>'+
+      '<button class="btn" onclick="inserir()">Inserir no carrinho — '+brl(c.preco*s.qtd)+'</button><button class="btn sec" onclick="S.sheet=null;render()">Cancelar</button></div></div>';
+  }
+  var h='<div class="sheetbg"><div class="sheet"><h2>'+esc(s.item.nome)+'</h2>';
   if(s.buffet){
     h+='<div class="peq">Buffet de hoje — marque o que quer '+(s.quilo?'':'(opcional) ')+':</div>';
     CARD.cardapio_dia.itens.forEach(function(b){h+='<label class="ck"><input type="checkbox" '+(s.marcados.indexOf(b.id)>=0?"checked":"")+' onchange="marcar('+b.id+')"> '+esc(b.nome)+'</label>'});
@@ -263,12 +309,12 @@ function vSheet(){
 function marcar(id){var m=S.sheet.marcados,k=m.indexOf(id);if(k>=0)m.splice(k,1);else m.push(id)}
 function mudaPes(d){S.sheet.pessoas=Math.min(50,Math.max(1,S.sheet.pessoas+d));render()}
 function pesTxt(l){return l.quilo?"Para "+(l.pessoas||1)+((l.pessoas||1)>1?" pessoas":" pessoa"):""}
-function mudaQtd(d){S.sheet.qtd=Math.max(1,S.sheet.qtd+d);render()}
+function mudaQtd(d){S.sheet.qtd=Math.max(1,S.sheet.qtd+d);acaiRender()}
 function nomesMarcados(ids){var r=[];(CARD.cardapio_dia?CARD.cardapio_dia.itens:[]).forEach(function(b){if(ids.indexOf(b.id)>=0)r.push(b.nome)});return r}
 function inserir(){
   var s=S.sheet;
   if(s.quilo&&s.buffet&&s.marcados.length===0){alert("Marque pelo menos um item do buffet.");return}
-  S.cart.push({chave:s.chave,nome:s.item.nome,preco:s.item.preco,qtd:s.quilo?1:s.qtd,obs:s.obs.trim(),marcados:s.marcados.slice(),quilo:!!s.quilo,pessoas:s.quilo?s.pessoas:undefined});
+  S.cart.push({chave:s.chave,nome:s.item.nome,preco:s.acai?acaiCalc(s.item.preco,s.sel).preco:s.item.preco,qtd:s.quilo?1:s.qtd,obs:s.obs.trim(),marcados:s.marcados.slice(),quilo:!!s.quilo,pessoas:s.quilo?s.pessoas:undefined,acai:s.acai?s.sel.slice():undefined});
   track("item_add",{nome:s.item.nome,quilo:!!s.quilo});S.sheet=null;salvar();render();
 }
 function vCart(){
@@ -276,7 +322,7 @@ function vCart(){
   if(!S.cart.length)return h+'<p>Seu carrinho está vazio.</p><button class="btn sec" onclick="ir(\''+(ABERTO?'menu':'home')+'\')">Ver o cardápio</button></div>';
   S.cart.forEach(function(l,k){
     var nm=nomesMarcados(l.marcados);
-    h+='<div class="box"><b>'+esc(l.nome)+'</b>'+(nm.length?'<div class="peq">'+esc(nm.join(", "))+'</div>':'')+(l.quilo?'<div class="peq">'+pesTxt(l)+'</div>':'')+(l.obs?'<div class="peq">Obs: '+esc(l.obs)+'</div>':'')+
+    h+='<div class="box"><b>'+esc(l.nome)+'</b>'+(nm.length?'<div class="peq">'+esc(nm.join(", "))+'</div>':'')+(l.acai?'<div class="peq">'+esc(acaiTxt(l.acai))+'</div>':'')+(l.quilo?'<div class="peq">'+pesTxt(l)+'</div>':'')+(l.obs?'<div class="peq">Obs: '+esc(l.obs)+'</div>':'')+
     (l.quilo?'<div class="linha"><button class="rm" onclick="cartQtd('+k+',-1)">Remover</button><span style="font-size:15px">valor na pesagem</span></div></div>'
       :'<div class="qty"><button onclick="cartQtd('+k+',-1)">−</button><span>'+l.qtd+'</span><button onclick="cartQtd('+k+',1)">+</button><span style="margin-left:auto;font-size:15px">'+brl(l.preco*l.qtd)+'</span></div></div>');
   });
@@ -294,7 +340,7 @@ function addBebida(chave){var b=itemPor(chave);if(!b)return;var ex=S.cart.filter
 function vCheckout(){
   var h='<header>Fechar pedido<small>'+esc(S.modo||"")+'</small></header><div class="pad">';
   h+='<div class="box"><b>Seu pedido</b>';
-  S.cart.forEach(function(l){var nm=nomesMarcados(l.marcados);h+='<div class="linha"><span>'+l.qtd+'x '+esc(l.nome)+'</span><span>'+(l.quilo?'a pesar':brl(l.preco*l.qtd))+'</span></div>'+(nm.length?'<div class="peq">'+esc(nm.join(", "))+'</div>':'')+(l.quilo?'<div class="peq">'+pesTxt(l)+'</div>':'')+(l.obs?'<div class="peq">Obs: '+esc(l.obs)+'</div>':'')});
+  S.cart.forEach(function(l){var nm=nomesMarcados(l.marcados);h+='<div class="linha"><span>'+l.qtd+'x '+esc(l.nome)+'</span><span>'+(l.quilo?'a pesar':brl(l.preco*l.qtd))+'</span></div>'+(nm.length?'<div class="peq">'+esc(nm.join(", "))+'</div>':'')+(l.acai?'<div class="peq">'+esc(acaiTxt(l.acai))+'</div>':'')+(l.quilo?'<div class="peq">'+pesTxt(l)+'</div>':'')+(l.obs?'<div class="peq">Obs: '+esc(l.obs)+'</div>':'')});
   h+='<button class="rm" onclick="ir(\'cart\')">Alterar itens</button></div>';
   if(S.modo==="Entrega"){
     h+='<h2>Endereço</h2>';
@@ -353,7 +399,7 @@ function finalizar(){
   if(!S.chave)S.chave=String(Date.now())+Math.random().toString(36).slice(2,8);
   var t=totais();
   var dados={chave:S.chave,nome:S.nome||S.nomeDig.trim(),modo:S.modo,pag:S.pag,troco:S.troco,talheres:S.talh,
-    itens:S.cart.map(function(l){return l.quilo?{k:"quilo",marcados:l.marcados,obs:pesTxt(l)+(l.obs?" — "+l.obs:"")}:{k:"item",chave:l.chave,qtd:l.qtd,obs:l.obs,marcados:l.marcados}})};
+    itens:S.cart.map(function(l){return l.quilo?{k:"quilo",marcados:l.marcados,obs:pesTxt(l)+(l.obs?" — "+l.obs:"")}:l.acai?{k:"acai",chave:l.chave,qtd:l.qtd,obs:l.obs,acai:l.acai}:{k:"item",chave:l.chave,qtd:l.qtd,obs:l.obs,marcados:l.marcados}})};
   if(S.modo==="Entrega"){dados.end={rua:S.end.rua,num:S.end.num,comp:S.end.comp};if(S.end.local==="combinar")dados.combinar=true;else dados.local_id=Number(S.end.local)}
   S.enviando=true;render();
   post("pedido",{token:token(),dados:dados}).then(function(r){
