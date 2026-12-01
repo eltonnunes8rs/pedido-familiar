@@ -76,7 +76,7 @@
 <nav id="nav"></nav>
 <script>
 /* ===== Configuração ===== */
-var VERSAO="2026-11-30.1";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-01.1";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var BASE="https://boldsquid-n8n.cloudfy.live/webhook/app-pedidos/";
 var REST={
   familiar:{nome:"Restaurante Familiar",curto:"Familiar",cor:"#7a1f3d",claro:"#f6e6eb",logo:"logo-familiar.png",desc:"Almoço: marmitas e comida por quilo",zap:"554699877721"},
@@ -196,7 +196,8 @@ function ir(v){
   if(v==="checkout"&&S.view!=="checkout")track("fechar",{itens:S.cart.length});
   S.view=v;
   if(v==="pedidos")carregaMeus();
-  if(v==="admin"&&S.admin){S.ad.msg="";S.ad.erro="";if(S.slug==="familiar"&&S.ad.sub==="cardapio"&&!S.ad.cardapio)adCarrega(hojeBR());else if(!S.ad.cats)adItens()}
+  if(v==="admin"&&S.admin&&S.ad.tela==="config"){S.ad.cfgMsg="";S.ad.cfgErro="";adConfig()}
+  else if(v==="admin"&&S.admin){S.ad.msg="";S.ad.erro="";if(S.slug==="familiar"&&S.ad.sub==="cardapio"&&!S.ad.cardapio)adCarrega(hojeBR());else if(!S.ad.cats)adItens()}
   if(v==="checkout")carregaEnderecos();
   render();window.scrollTo(0,0)}
 
@@ -543,11 +544,11 @@ function vPedidos(){
 /* ===== ADMIN: aba Cardápio (só aparece para quem é ADMIN no banco) =====
    Familiar: "Cardápio do dia" (marcar o buffet, salvar, copiar a mensagem) e "Itens e preços".
    Esquinão: só "Itens e preços" (ligar/desligar item e mudar preço). O banco confere o ADMIN em cada chamada. */
-S.admin=false;S.ad={sub:"itens",cats:null,itens:null,msg:"",erro:"",carregando:false,salvando:false,cardapio:null,aberta:""};
+S.admin=false;S.ad={tela:"cardapio",cfg:null,cfgMsg:"",cfgErro:"",sub:"itens",cats:null,itens:null,msg:"",erro:"",carregando:false,salvando:false,cardapio:null,aberta:""};
 function hojeBR(){var d=new Date(Date.now()-3*3600*1000);return d.toISOString().slice(0,10)}
 function somaDias(iso,n){var d=new Date(iso+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)}
 var DSEM=["domingo","segunda","terça","quarta","quinta","sexta","sábado"];
-function adReset(){S.admin=false;S.ad={sub:S.slug==="familiar"?"cardapio":"itens",cats:null,itens:null,msg:"",erro:"",carregando:false,salvando:false,cardapio:null,aberta:""}}
+function adReset(){S.admin=false;S.ad={tela:"cardapio",cfg:null,cfgMsg:"",cfgErro:"",sub:S.slug==="familiar"?"cardapio":"itens",cats:null,itens:null,msg:"",erro:"",carregando:false,salvando:false,cardapio:null,aberta:""}}
 function checaAdmin(){
   var tk=token(),meu=S.slug;
   if(!tk||/[?&](exemplo|falha)/.test(location.search)){S.admin=false;return}
@@ -693,9 +694,64 @@ function vAdCardapio(){
   if(c.mensagem)h+='<h2>Mensagem do WhatsApp</h2><textarea id="admsg" readonly style="width:100%;height:320px;font-size:14px">'+esc(c.mensagem)+'</textarea><button class="btn sec" onclick="adCopia()">Copiar mensagem</button>';
   else h+='<div class="peq">Depois de salvar, a mensagem aparece aqui para copiar.</div>';
   return h}
+/* ===== ADMIN: tela Configurações (dentro do Gerencial). O banco só aceita as chaves da lista permitida e avisa o grupo da equipe a cada mudança. ===== */
+function adTela(t){S.ad.tela=t;S.ad.msg="";S.ad.erro="";S.ad.cfgMsg="";S.ad.cfgErro="";
+  if(t==="config")adConfig();
+  else{if(S.slug==="familiar"&&S.ad.sub==="cardapio"&&!S.ad.cardapio)adCarrega(hojeBR());else if(!S.ad.cats)adItens();render()}}
+var CFG_ERR={valor_invalido:"Valor inválido. Confira e tente de novo.",chave_invalida:"Opção desconhecida.",sem_permissao:"Sem permissão.",falha:"Não consegui salvar. Tente de novo."};
+function adConfig(){
+  S.ad.carregando=true;render();
+  post("config-ler",{token:token()}).then(function(r){S.ad.carregando=false;
+    if(r&&r.ok){S.ad.cfg=r.itens||{};S.ad.cfgErro=""}
+    else S.ad.cfgErro=(r&&r.erro==="sem_permissao")?"Sem permissão.":"Não consegui abrir as configurações.";
+    render()}).catch(function(){S.ad.carregando=false;S.ad.cfgErro="Não consegui falar com o servidor.";render()})}
+function adCfgSalva(k,v){
+  S.ad.cfgMsg="";S.ad.cfgErro="";
+  post("config-salvar",{token:token(),chave:k,valor:v}).then(function(r){
+    if(r&&r.ok){S.ad.cfg[k]=r.valor;S.ad.cfgMsg=r.mudou?"✅ Salvo: "+r.rotulo+". A equipe foi avisada no grupo.":"Sem mudança.";if(r.mudou)track("admin_config",{chave:k})}
+    else S.ad.cfgErro=CFG_ERR[r&&r.erro]||CFG_ERR.falha;
+    render()}).catch(function(){S.ad.cfgErro=CFG_ERR.falha;render()})}
+function adCfgTem(k){return S.ad.cfg&&S.ad.cfg[k]!==undefined}
+function adCfgSw(k,l,dica){if(!adCfgTem(k))return"";var on=String(S.ad.cfg[k]).toUpperCase()==="SIM";
+  return '<div class="linha" style="align-items:center;padding:8px 0"><span style="flex:1;min-width:0"><b>'+l+'</b>'+(dica?'<div class="peq">'+dica+'</div>':'')+'</span><button onclick="adCfgSalva(\''+k+'\',\''+(on?"NAO":"SIM")+'\')" aria-pressed="'+on+'" style="flex:none;width:52px;height:30px;border-radius:15px;border:0;background:'+(on?"#0a7a3d":"#bbb")+';position:relative"><span style="position:absolute;top:3px;'+(on?"right":"left")+':3px;width:24px;height:24px;border-radius:50%;background:#fff"></span></button></div>'}
+function adCfgOp(k,l,ops,dica){if(!adCfgTem(k))return"";var a=String(S.ad.cfg[k]).toUpperCase(),h='<div style="padding:8px 0"><b>'+l+'</b>'+(dica?'<div class="peq">'+dica+'</div>':'')+'<div style="margin-top:6px">';
+  ops.forEach(function(o){h+='<button class="btn'+(a===o[0]?'':' sec')+'" style="display:inline-block;width:auto;margin:0 6px 6px 0;padding:6px 12px;font-size:14px" onclick="adCfgSalva(\''+k+'\',\''+o[0]+'\')">'+o[1]+'</button>'});
+  return h+'</div></div>'}
+function adCfgIn(k,l,tipo,suf,dica){if(!adCfgTem(k))return"";var v=String(S.ad.cfg[k]);
+  return '<div class="linha" style="align-items:center;padding:8px 0"><span style="flex:1;min-width:0"><b>'+l+'</b>'+(dica?'<div class="peq">'+dica+'</div>':'')+'</span><span style="flex:none;white-space:nowrap">'+(tipo==="time"?'<input type="time" value="'+esc(v)+'" onchange="adCfgSalva(\''+k+'\',this.value)" style="width:110px;padding:7px;font-size:15px">':(suf==="R$"?'R$ ':'')+'<input inputmode="decimal" value="'+esc(v.replace(".",suf==="R$"?",":"."))+'" onchange="adCfgSalva(\''+k+'\',this.value)" style="width:70px;padding:7px;font-size:15px">'+(suf&&suf!=="R$"?' '+suf:''))+'</span></div>'}
+function vAdConfig(){
+  var a=S.ad,h="";
+  if(a.carregando||!a.cfg)return(a.cfgErro?'<div class="aviso">'+esc(a.cfgErro)+'</div>':'<p class="peq">Carregando…</p>');
+  if(a.cfgErro)h+='<div class="aviso">'+esc(a.cfgErro)+'</div>';
+  if(a.cfgMsg)h+='<div class="aviso" style="background:#d1e7dd;color:#0f5132">'+esc(a.cfgMsg)+'</div>';
+  var g=function(t,c){return c?'<div class="box"><h2 style="margin:0 0 4px">'+t+'</h2>'+c+'</div>':""};
+  h+=g("Robô",
+    adCfgOp("bot_modo","Quem o robô atende",[["TODOS","Todos"],["LISTA","Só a lista"],["NENHUM","Ninguém"]],"Ninguém: só a equipe e o admin falam com o robô.")+
+    adCfgOp("convite_app_modo","Convite para o app",[["TODOS","Todos"],["TESTE","Só teste"],["DESLIGADA","Desligado"]])+
+    adCfgIn("convite_app_perguntas_min","Convite depois de quantas perguntas","num","")+
+    adCfgOp("dica_modo","Dica depois do pedido",[["TODOS","Todos"],["TESTE","Só teste"],["DESLIGADA","Desligada"]])+
+    adCfgIn("dica_perguntas_min","Dica depois de quantas perguntas","num","")+
+    adCfgSw("menu_botao_app","Botão do app no menu"));
+  h+=g("Horários",
+    adCfgIn("horario_abre","Abre às","time")+adCfgIn("horario_fecha","Fecha às","time")+adCfgIn("fixos_aviso_hora","Aviso dos fixos às","time"));
+  h+=g("Lembretes e pedidos",
+    adCfgIn("lembrete_pedido_min","Lembrar o cliente com pedido aberto","num","min")+
+    adCfgIn("lembrete_grupo_min","Avisar o grupo depois do lembrete","num","min")+
+    adCfgIn("pedido_expira_min","Pedido aberto expira em","num","min")+
+    adCfgIn("reabre_expirado_min","Reabrir pedido expirado até","num","min")+
+    adCfgSw("fixos_segurar","Segurar pedidos fixos até confirmar")+
+    adCfgIn("fixos_lembrete_min","Lembrete dos fixos","num","min"));
+  h+=g("Entrega",
+    adCfgIn("taxa_entrega","Taxa de entrega","num","R$")+
+    adCfgIn("entrega_interior_fixo","Interior: valor fixo","num","R$")+
+    adCfgIn("entrega_km_valor","Valor por km","num","R$")+
+    adCfgIn("entrega_km_max","Km máximo","num","km"));
+  return h+'<div class="peq">Cada mudança vale na hora e avisa o grupo da equipe no WhatsApp. Se o valor for inválido, o campo volta ao valor anterior.</div>'}
 function vAdmin(){
   var a=S.ad,r=REST[S.slug]||{};
-  var h='<header>Cardápio<small>'+esc(r.curto||"")+'</small></header><div class="pad"><div class="peq" style="text-align:right">versão '+VERSAO+'</div>';
+  var h='<header>Gerencial<small>'+esc(r.curto||"")+'</small></header><div class="pad"><div class="peq" style="text-align:right">versão '+VERSAO+'</div>';
+  h+='<div style="display:flex;gap:6px;margin-bottom:12px"><button class="btn'+(a.tela==="cardapio"?'':' sec')+'" style="margin:0;padding:10px;font-size:15px" onclick="adTela(\'cardapio\')">Cardápio</button><button class="btn'+(a.tela==="config"?'':' sec')+'" style="margin:0;padding:10px;font-size:15px" onclick="adTela(\'config\')">Configurações</button></div>';
+  if(a.tela==="config")return h+vAdConfig()+'</div>';
   if(S.slug==="familiar")h+='<div style="display:flex;gap:6px;margin-bottom:10px"><button class="btn'+(a.sub==="cardapio"?'':' sec')+'" style="margin:0;padding:10px;font-size:15px" onclick="adSub(\'cardapio\')">Cardápio do dia</button><button class="btn'+(a.sub==="itens"?'':' sec')+'" style="margin:0;padding:10px;font-size:15px" onclick="adSub(\'itens\')">Itens e preços</button></div>';
   else h+='<h2>Itens e preços</h2>';
   if(a.erro)h+='<div class="aviso">'+esc(a.erro)+'</div>';
@@ -734,7 +790,7 @@ function render(){
   $("#app").innerHTML=h;
   centraAba();
   if(v==="escolha"){$("#nav").innerHTML="";return}
-  var tabs=[["home","Início"],["cart","Carrinho"+(q?" ("+q+")":"")],["pedidos","Pedidos"]];if(S.admin)tabs.push(["admin","Cardápio"]);
+  var tabs=[["home","Início"],["cart","Carrinho"+(q?" ("+q+")":"")],["pedidos","Pedidos"]];if(S.admin)tabs.push(["admin","Gerencial"]);
   $("#nav").innerHTML=tabs.map(function(t){var on=(v===t[0])||(t[0]==="home"&&(v==="menu"))||(t[0]==="cart"&&v==="checkout")||(t[0]==="pedidos"&&v==="done");return '<button class="'+(on?"on":"")+'" onclick="ir(\''+t[0]+'\')">'+t[1]+'</button>'}).join("");
 }
 /* ===== Início: abre direto no último restaurante (ou ?r=esquinao); sem isso, mostra a escolha ===== */
