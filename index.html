@@ -76,7 +76,7 @@
 <nav id="nav"></nav>
 <script>
 /* ===== Configuração ===== */
-var VERSAO="2026-12-01.4";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-01.5";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var BASE="https://boldsquid-n8n.cloudfy.live/webhook/app-pedidos/";
 var REST={
   familiar:{nome:"Restaurante Familiar",curto:"Familiar",cor:"#7a1f3d",claro:"#f6e6eb",logo:"logo-familiar.png",desc:"Almoço: marmitas e comida por quilo",zap:"554699877721"},
@@ -639,7 +639,7 @@ function adCarrega(data,copiar){
   S.ad.carregando=true;S.ad.msg="";S.ad.erro="";render();
   var b={token:token(),data:data||hojeBR()};if(copiar)b.copiar_de=copiar;
   post("admin-cardapio",b).then(function(r){S.ad.carregando=false;
-    if(r&&r.ok&&r.secoes){var s=r.secoes[0];s.itens.forEach(function(i){});S.ad.cardapio={data:r.data,dow:r.dow,salvo:r.salvo,copiado:r.copiado_de||"",itens:s.itens,mensagem:r.mensagem||""};adOrdena()}
+    if(r&&r.ok&&r.secoes){var s=r.secoes[0];s.itens.forEach(function(i){});S.ad.cardapio={data:r.data,dow:r.dow,salvo:r.salvo,copiado:r.copiado_de||"",itens:s.itens,mensagem:r.mensagem||"",hora:""};adOrdena();if(r.salvo)adHora(r.data)}
     else S.ad.erro=(r&&r.erro==="sem_permissao")?"Sem permissão.":"Não consegui abrir o cardápio do dia.";
     render()}).catch(function(){S.ad.carregando=false;S.ad.erro="Não consegui falar com o servidor.";render()})}
 function adOrdena(){S.ad.cardapio.itens.sort(function(x,y){return String(x.nome).localeCompare(String(y.nome),"pt-BR",{sensitivity:"base"})})}
@@ -673,11 +673,22 @@ function vAdSobremesa(){
   else h+='<div class="peq">Ainda não tem sobremesa cadastrada.</div>';
   h+='<div style="padding:8px 0"><div class="peq"><b>+ Novo item de sobremesa</b></div><input id="adsn" placeholder="Nome (ex.: Pudim)" style="margin-top:6px"><div style="display:flex;gap:6px;margin-top:6px;align-items:center"><span class="peq">R$</span><input id="adsp" inputmode="decimal" placeholder="0,00" style="width:90px;padding:7px;font-size:15px"><button class="btn sec" style="width:auto;margin:0;padding:7px 12px;font-size:14px" onclick="adNovoSobremesa()">Adicionar</button></div></div>';
   return h}
+function adHora(d){
+  post("admin-cardapio-hora",{token:token(),data:d}).then(function(r){
+    var c=S.ad.cardapio;if(c&&c.data===d&&r&&r.ok&&r.hora){c.hora=r.hora;c.horaDia=r.dia_gravado||"";if(S.view==="admin"&&S.ad.tela==="cardapio")render()}}).catch(function(){})}
+function adFaixa(c){
+  var ok=c.salvo,cor=ok?"#0f5132":"#842029",bg=ok?"#d1e7dd":"#f8d7da";
+  var ic=ok?'<circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/>':'<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17.2v.1"/>';
+  var svg='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="'+cor+'" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="flex:none">'+ic+'</svg>';
+  var hoje=c.data===hojeBR(),q=hoje?"de hoje":"de "+c.data.split("-").reverse().slice(0,2).join("/");
+  var t=ok?"Cardápio "+q+" já lançado"+(c.hora?" às "+c.hora:""):"NÃO LANÇADO";
+  var sub=ok?"Os itens marcados são os que foram lançados.":"Itens sugeridos, confira e toque em Salvar cardápio.";
+  return '<div style="display:flex;gap:10px;align-items:center;background:'+bg+';color:'+cor+';border-radius:10px;padding:10px 12px;margin:8px 0">'+svg+'<div><b>'+esc(t)+'</b><div style="font-size:13px">'+sub+'</div></div></div>'}
 function vAdCardapio(){
   var a=S.ad,c=a.cardapio,h="";
   if(a.carregando||!c)return '<p class="peq">Carregando…</p>';
   var d=c.data,dw=DSEM[c.dow],n=c.itens.filter(function(i){return i.marcado}).length;
-  h+='<div class="peq">Data: <input type="date" value="'+esc(d)+'" onchange="adCarrega(this.value)"> · '+esc(dw)+(c.salvo?' · <b>já lançado</b>':'')+'</div>';
+  h+='<div class="peq">Data: <input type="date" value="'+esc(d)+'" onchange="adCarrega(this.value)"> · '+esc(dw)+'</div>'+adFaixa(c);
   h+='<div style="margin:8px 0"><button class="btn sec" style="display:inline-block;width:auto;margin:0 4px 4px 0;padding:6px 10px;font-size:13px" onclick="adCarrega(\''+d+'\',\''+somaDias(d,-1)+'\')">Copiar de ontem</button><button class="btn sec" style="display:inline-block;width:auto;margin:0 0 4px;padding:6px 10px;font-size:13px" onclick="adCarrega(\''+d+'\',\''+somaDias(d,-7)+'\')">Mesmo dia da semana passada</button></div>';
   if(!c.salvo&&!c.copiado)h+='<div class="peq">Itens que sempre têm e os típicos de '+esc(dw)+' já vêm marcados. Confira e ajuste.</div>';
   if(c.copiado)h+='<div class="peq">Marcado com base em '+esc(c.copiado.split("-").reverse().join("/"))+'.</div>';
