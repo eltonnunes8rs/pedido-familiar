@@ -76,7 +76,7 @@
 <nav id="nav"></nav>
 <script>
 /* ===== Configuração ===== */
-var VERSAO="2026-12-01.1";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-01.2";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var BASE="https://boldsquid-n8n.cloudfy.live/webhook/app-pedidos/";
 var REST={
   familiar:{nome:"Restaurante Familiar",curto:"Familiar",cor:"#7a1f3d",claro:"#f6e6eb",logo:"logo-familiar.png",desc:"Almoço: marmitas e comida por quilo",zap:"554699877721"},
@@ -141,7 +141,7 @@ var NOVA=false;
 function confereVersao(){
   if(location.protocol!=="https:")return;
   fetch("index.html?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){
-    var m=t.match(/var VERSAO="([^"]+)"/);
+    var m=t.match(/var VERSAO="2026-12-01.2"]+)"/);
     if(m&&m[1]!==VERSAO&&!NOVA){
       NOVA=true;
       var ja="";try{ja=sessionStorage.getItem("recarga")||""}catch(e){}
@@ -544,11 +544,11 @@ function vPedidos(){
 /* ===== ADMIN: aba Cardápio (só aparece para quem é ADMIN no banco) =====
    Familiar: "Cardápio do dia" (marcar o buffet, salvar, copiar a mensagem) e "Itens e preços".
    Esquinão: só "Itens e preços" (ligar/desligar item e mudar preço). O banco confere o ADMIN em cada chamada. */
-S.admin=false;S.ad={tela:"cardapio",cfg:null,cfgMsg:"",cfgErro:"",sub:"itens",cats:null,itens:null,msg:"",erro:"",carregando:false,salvando:false,cardapio:null,aberta:""};
+S.admin=false;S.ad={tela:"menu",tr:null,pd:null,pdData:"",pdFiltro:"todos",cfg:null,cfgMsg:"",cfgErro:"",sub:"itens",cats:null,itens:null,msg:"",erro:"",carregando:false,salvando:false,cardapio:null,aberta:""};
 function hojeBR(){var d=new Date(Date.now()-3*3600*1000);return d.toISOString().slice(0,10)}
 function somaDias(iso,n){var d=new Date(iso+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)}
 var DSEM=["domingo","segunda","terça","quarta","quinta","sexta","sábado"];
-function adReset(){S.admin=false;S.ad={tela:"cardapio",cfg:null,cfgMsg:"",cfgErro:"",sub:S.slug==="familiar"?"cardapio":"itens",cats:null,itens:null,msg:"",erro:"",carregando:false,salvando:false,cardapio:null,aberta:""}}
+function adReset(){if(S.ad&&S.ad.timer)clearInterval(S.ad.timer);S.admin=false;S.ad={tela:"menu",tr:null,pd:null,pdData:"",pdFiltro:"todos",cfg:null,cfgMsg:"",cfgErro:"",sub:S.slug==="familiar"?"cardapio":"itens",cats:null,itens:null,msg:"",erro:"",carregando:false,salvando:false,cardapio:null,aberta:""}}
 function checaAdmin(){
   var tk=token(),meu=S.slug;
   if(!tk||/[?&](exemplo|falha)/.test(location.search)){S.admin=false;return}
@@ -695,9 +695,15 @@ function vAdCardapio(){
   else h+='<div class="peq">Depois de salvar, a mensagem aparece aqui para copiar.</div>';
   return h}
 /* ===== ADMIN: tela Configurações (dentro do Gerencial). O banco só aceita as chaves da lista permitida e avisa o grupo da equipe a cada mudança. ===== */
+function adPara(){if(S.ad.timer){clearInterval(S.ad.timer);S.ad.timer=null}}
 function adTela(t){S.ad.tela=t;S.ad.msg="";S.ad.erro="";S.ad.cfgMsg="";S.ad.cfgErro="";
+  if(t!=="tempo")adPara();
   if(t==="config")adConfig();
+  else if(t==="tempo")adTempo();
+  else if(t==="pedidos")adPedidos(S.ad.pdData||hojeBR());
+  else if(t==="menu")render();
   else{if(S.slug==="familiar"&&S.ad.sub==="cardapio"&&!S.ad.cardapio)adCarrega(hojeBR());else if(!S.ad.cats)adItens();render()}}
+function adCard(t,sub){if(sub)S.ad.sub=sub;adTela(t)}
 var CFG_ERR={valor_invalido:"Valor inválido. Confira e tente de novo.",chave_invalida:"Opção desconhecida.",sem_permissao:"Sem permissão.",falha:"Não consegui salvar. Tente de novo."};
 function adConfig(){
   S.ad.carregando=true;render();
@@ -747,13 +753,66 @@ function vAdConfig(){
     adCfgIn("entrega_km_valor","Valor por km","num","R$")+
     adCfgIn("entrega_km_max","Km máximo","num","km"));
   return h+'<div class="peq">Cada mudança vale na hora e avisa o grupo da equipe no WhatsApp. Se o valor for inválido, o campo volta ao valor anterior.</div>'}
+/* ===== ADMIN: Tempo real e Pedidos do dia (só leitura). O banco confere o ADMIN e devolve só o restaurante logado. ===== */
+function adTempo(silente){
+  if(!silente){S.ad.carregando=true;S.ad.erro="";render()}
+  var meu=S.slug;
+  post("gerencial-tempo-real",{token:token()}).then(function(r){S.ad.carregando=false;
+    if(S.slug!==meu||S.ad.tela!=="tempo")return;
+    if(r&&r.ok){S.ad.tr=r;S.ad.erro=""}else S.ad.erro=(r&&r.erro==="sem_permissao")?"Sem permissão.":"Não consegui abrir o tempo real.";
+    render()}).catch(function(){S.ad.carregando=false;S.ad.erro="Não consegui falar com o servidor.";render()});
+  if(!S.ad.timer)S.ad.timer=setInterval(function(){if(S.view==="admin"&&S.ad.tela==="tempo")adTempo(true);else adPara()},30000)}
+function vAdTempo(){
+  var t=S.ad.tr;if(!t)return S.ad.carregando?'<div class="peq">Carregando…</div>':'';
+  var o=t.por_origem||{},pg=t.pagamento||{},ph=t.por_hora||{};
+  function cx(rot,val){return '<div style="flex:1 1 45%;background:#fff;border:1px solid #ddd;border-radius:10px;padding:10px;text-align:center"><div style="font-size:22px;font-weight:700">'+val+'</div><div class="peq">'+rot+'</div></div>'}
+  var h='<div class="peq">Atualiza sozinho a cada 30 segundos.</div><div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0">'+
+    cx("Pedidos de hoje",t.total)+cx("Vendido hoje",brl(t.valor_total))+
+    cx("Pelo app",o.app||0)+cx("Vendido pelo app",brl(t.valor_app))+
+    cx("Pelo WhatsApp",o.whatsapp||0)+(S.slug==="familiar"?cx("Fixos",o.fixo||0):cx("Cancelados",t.cancelados))+
+    cx("Entrega",t.entrega)+cx("Retirada",t.retirada)+'</div>';
+  if(S.slug==="familiar")h+='<div class="peq">Cancelados hoje: <b>'+t.cancelados+'</b></div>';
+  h+='<div class="peq">Sem imprimir: <b style="color:'+(t.sem_imprimir>0?'#b00020':'#0f5132')+'">'+t.sem_imprimir+'</b></div>';
+  var fp=Object.keys(pg);if(fp.length)h+='<h3>Formas de pagamento</h3><div>'+fp.map(function(k){return esc(k)+': <b>'+pg[k]+'</b>'}).join(" · ")+'</div>';
+  var hs=Object.keys(ph).map(Number).sort(function(a,b){return a-b}),mx=1;hs.forEach(function(k){if(ph[k]>mx)mx=ph[k]});
+  if(hs.length)h+='<h3>Pedidos por hora</h3>'+hs.map(function(k){return '<div style="display:flex;align-items:center;gap:6px;font-size:13px"><span style="width:34px">'+k+'h</span><div style="background:var(--c);height:14px;border-radius:4px;width:'+Math.round(ph[k]/mx*70)+'%"></div><b>'+ph[k]+'</b></div>'}).join("");
+  return h}
+function adPedidos(dia){
+  S.ad.pdData=dia;S.ad.carregando=true;S.ad.erro="";render();
+  var meu=S.slug;
+  post("gerencial-pedidos-dia",{token:token(),data:dia}).then(function(r){S.ad.carregando=false;
+    if(S.slug!==meu)return;
+    if(r&&r.ok)S.ad.pd=r.pedidos||[];else S.ad.erro=(r&&r.erro==="sem_permissao")?"Sem permissão.":"Não consegui abrir os pedidos.";
+    render()}).catch(function(){S.ad.carregando=false;S.ad.erro="Não consegui falar com o servidor.";render()})}
+function adFiltro(f){S.ad.pdFiltro=f;render()}
+function vAdPedidos(){
+  var a=S.ad,fl=[["todos","Todos"],["APP","App"],["WHATSAPP","WhatsApp"]];if(S.slug==="familiar")fl.push(["FIXO","Fixos"]);
+  var h='<input type="date" value="'+esc(a.pdData)+'" max="'+hojeBR()+'" onchange="adPedidos(this.value)" style="padding:10px;font-size:16px;margin-bottom:8px">';
+  h+='<div style="display:flex;gap:6px;margin-bottom:10px">'+fl.map(function(x){return '<button class="btn'+(a.pdFiltro===x[0]?'':' sec')+'" style="margin:0;padding:8px;font-size:14px" onclick="adFiltro(\''+x[0]+'\')">'+x[1]+'</button>'}).join("")+'</div>';
+  if(a.carregando&&!a.pd)return h+'<div class="peq">Carregando…</div>';
+  var l=(a.pd||[]).filter(function(p){return a.pdFiltro==="todos"||p.origem===a.pdFiltro});
+  if(!l.length)return h+'<div class="peq">Nenhum pedido neste filtro.</div>';
+  var tot=0;l.forEach(function(p){tot+=Number(p.valor)||0});
+  h+='<div class="peq">'+l.length+' pedido(s) · '+brl(tot)+'</div>';
+  return h+l.map(function(p){return '<div style="background:#fff;border:1px solid #ddd;border-radius:10px;padding:10px;margin:8px 0"><div><b>#'+(p.numero||p.id)+'</b> · '+esc(p.hora)+' · '+esc(p.origem)+'<span style="float:right"><b>'+brl(p.valor)+'</b></span></div><div>'+esc(p.cliente)+(p.tel?' · '+esc(p.tel):'')+'</div><div class="peq">'+esc(p.itens||"")+'</div><div class="peq">'+esc(p.tipo)+' · '+esc(p.forma)+(p.pago?' · pago':'')+'</div></div>'}).join("")}
+function vAdMenu(){
+  var cs=[];
+  if(S.slug==="familiar")cs.push(["cardapio","cardapio","📋","Cardápio do dia","Montar e copiar a mensagem"]);
+  cs.push(["cardapio","itens","💲","Itens e preços","Preço, nome e liga/desliga"]);
+  cs.push(["tempo","","⏱️","Tempo real","O dia agora"]);
+  cs.push(["pedidos","","🧾","Pedidos do dia","Lista por data"]);
+  cs.push(["config","","⚙️","Configurações","Robô e restaurante"]);
+  return '<div style="display:flex;flex-wrap:wrap;gap:10px">'+cs.map(function(c){return '<div onclick="adCard(\''+c[0]+'\',\''+c[1]+'\')" style="flex:1 1 45%;background:#fff;border:1px solid #ddd;border-radius:12px;padding:14px;cursor:pointer"><div style="font-size:26px">'+c[2]+'</div><b>'+c[3]+'</b><div class="peq">'+c[4]+'</div></div>'}).join("")+'</div>'}
 function vAdmin(){
   var a=S.ad,r=REST[S.slug]||{};
   var h='<header>Gerencial<small>'+esc(r.curto||"")+'</small></header><div class="pad"><div class="peq" style="text-align:right">versão '+VERSAO+'</div>';
-  h+='<div style="display:flex;gap:6px;margin-bottom:12px"><button class="btn'+(a.tela==="cardapio"?'':' sec')+'" style="margin:0;padding:10px;font-size:15px" onclick="adTela(\'cardapio\')">Cardápio</button><button class="btn'+(a.tela==="config"?'':' sec')+'" style="margin:0;padding:10px;font-size:15px" onclick="adTela(\'config\')">Configurações</button></div>';
+  if(a.tela==="menu")return h+vAdMenu()+'</div>';
+  h+='<button class="btn sec" style="margin:0 0 12px;padding:8px;font-size:15px;width:auto;display:inline-block" onclick="adTela(\'menu\')">← Menu</button>';
+  if(a.erro&&(a.tela==="tempo"||a.tela==="pedidos"))h+='<div class="aviso">'+esc(a.erro)+'</div>';
+  if(a.tela==="tempo")return h+'<h2>Tempo real</h2>'+vAdTempo()+'</div>';
+  if(a.tela==="pedidos")return h+'<h2>Pedidos do dia</h2>'+vAdPedidos()+'</div>';
   if(a.tela==="config")return h+vAdConfig()+'</div>';
-  if(S.slug==="familiar")h+='<div style="display:flex;gap:6px;margin-bottom:10px"><button class="btn'+(a.sub==="cardapio"?'':' sec')+'" style="margin:0;padding:10px;font-size:15px" onclick="adSub(\'cardapio\')">Cardápio do dia</button><button class="btn'+(a.sub==="itens"?'':' sec')+'" style="margin:0;padding:10px;font-size:15px" onclick="adSub(\'itens\')">Itens e preços</button></div>';
-  else h+='<h2>Itens e preços</h2>';
+  h+='<h2>'+(S.slug==="familiar"&&a.sub==="cardapio"?'Cardápio do dia':'Itens e preços')+'</h2>';
   if(a.erro)h+='<div class="aviso">'+esc(a.erro)+'</div>';
   if(a.msg)h+='<div class="aviso" style="background:#d1e7dd;color:#0f5132">'+esc(a.msg)+'</div>';
   h+=(S.slug==="familiar"&&a.sub==="cardapio")?vAdCardapio():vAdItens();
