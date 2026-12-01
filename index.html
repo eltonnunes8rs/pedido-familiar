@@ -141,7 +141,7 @@ var NOVA=false;
 function confereVersao(){
   if(location.protocol!=="https:")return;
   fetch("index.html?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){
-    var m=t.match(/var VERSAO="2026-12-01.2"]+)"/);
+    var m=t.match(/var VERSAO="([^"]+)"/);
     if(m&&m[1]!==VERSAO&&!NOVA){
       NOVA=true;
       var ja="";try{ja=sessionStorage.getItem("recarga")||""}catch(e){}
