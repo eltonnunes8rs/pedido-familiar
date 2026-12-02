@@ -76,7 +76,7 @@
 <nav id="nav"></nav>
 <script>
 /* ===== Configuração ===== */
-var VERSAO="2026-12-02.2";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-02.3";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var BASE="https://boldsquid-n8n.cloudfy.live/webhook/app-pedidos/";
 var REST={
   familiar:{nome:"Restaurante Familiar",curto:"Familiar",cor:"#7a1f3d",claro:"#f6e6eb",logo:"logo-familiar.png",desc:"Almoço: marmitas e comida por quilo",zap:"554699877721"},
@@ -138,18 +138,19 @@ function totais(){var sub=0,pend=false;S.cart.forEach(function(l){if(l.quilo)pen
 
 /* ===== Versão / instalar ===== */
 var NOVA=false;
+var CONF_EM=0;
+function ocupado(){var a=document.activeElement;return !!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))}
 function confereVersao(){
   if(location.protocol!=="https:")return;
-  fetch("index.html?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){
+  var ag=Date.now();if(ag-CONF_EM<15000)return;CONF_EM=ag;   // evita checar várias vezes seguidas
+  fetch("index.html?v="+ag,{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){
     var m=t.match(/var VERSAO="([^"]+)"/);
-    if(m&&m[1]!==VERSAO&&!NOVA){
-      NOVA=true;
-      var ja="";try{ja=sessionStorage.getItem("recarga")||""}catch(e){}
-      if(ja!==m[1]&&!(S.cart&&S.cart.length)){   // 1ª vez nesta sessão e sem pedido em andamento: atualiza sozinho
-        try{sessionStorage.setItem("recarga",m[1])}catch(e){}
-        atualizaApp();return;
-      }
-      render()}
+    if(!m||m[1]===VERSAO)return;
+    var ja="";try{ja=sessionStorage.getItem("recarga")||""}catch(e){}
+    if(ja!==m[1]&&!(S.cart&&S.cart.length)&&!ocupado()){   // sem pedido em andamento e sem digitar: atualiza sozinho
+      try{sessionStorage.setItem("recarga",m[1])}catch(e){}
+      atualizaApp();return}
+    if(!NOVA){NOVA=true;render()}   // senão, mostra o aviso verde (não perde o carrinho)
   }).catch(function(){});
 }
 function atualizaApp(){
@@ -157,7 +158,8 @@ function atualizaApp(){
   if(window.caches&&caches.keys)caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k)}))}).then(fim,fim);else fim();
 }
 document.addEventListener("visibilitychange",function(){if(!document.hidden)confereVersao()});
-setTimeout(confereVersao,4000);
+window.addEventListener("focus",confereVersao);window.addEventListener("pageshow",confereVersao);window.addEventListener("online",confereVersao);
+setTimeout(confereVersao,2000);setInterval(confereVersao,120000);   // e a cada 2 min com o app aberto
 var INST=null;
 var JA_APP=(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true;
 var IOS=/iphone|ipad|ipod/i.test(navigator.userAgent);
