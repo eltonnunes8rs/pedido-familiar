@@ -76,7 +76,7 @@
 <nav id="nav"></nav>
 <script>
 /* ===== Configuração ===== */
-var VERSAO="2026-12-02.1";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-02.2";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var BASE="https://boldsquid-n8n.cloudfy.live/webhook/app-pedidos/";
 var REST={
   familiar:{nome:"Restaurante Familiar",curto:"Familiar",cor:"#7a1f3d",claro:"#f6e6eb",logo:"logo-familiar.png",desc:"Almoço: marmitas e comida por quilo",zap:"554699877721"},
@@ -822,11 +822,20 @@ function adCliente(id){
   S.ad.carregando=true;S.ad.erro="";render();
   post("gerencial-cliente",{token:token(),cliente:id}).then(function(r){S.ad.carregando=false;
     if(r&&r.ok)S.ad.cd=r;else S.ad.erro="Não consegui abrir o cliente.";render()}).catch(function(){S.ad.carregando=false;S.ad.erro="Não consegui falar com o servidor.";render()})}
-function adVoltaCl(){S.ad.cd=null;S.ad.erro="";render()}
+function adVoltaCl(){S.ad.cd=null;S.ad.ed=false;S.ad.erro="";render()}
+function adEditaNome(on){S.ad.ed=on;S.ad.erro="";render();if(on){var e=document.getElementById("cln");if(e){e.focus();e.select()}}}
+function adSalvaNome(){
+  var e=document.getElementById("cln"),n=e?e.value.trim():"",c=S.ad.cd&&S.ad.cd.cliente;
+  if(!c)return;if(n.length<2){S.ad.erro="Digite o nome (pelo menos 2 letras).";render();return}
+  S.ad.carregando=true;S.ad.erro="";render();
+  post("gerencial-cliente-nome",{token:token(),cliente:c.id,nome:n}).then(function(r){S.ad.carregando=false;
+    if(r&&r.ok){c.nome=r.nome;S.ad.ed=false;(S.ad.cl||[]).forEach(function(x){if(x.id===c.id)x.nome=r.nome})}
+    else S.ad.erro=(r&&r.erro==="nome_invalido")?"Nome inválido (2 a 60 letras).":(r&&r.erro==="sem_permissao")?"Sem permissão.":"Não consegui salvar o nome.";
+    render()}).catch(function(){S.ad.carregando=false;S.ad.erro="Não consegui falar com o servidor.";render()})}
 function vAdClientes(){
   var a=S.ad,d=a.cd;
   if(d){var c=d.cliente;
-    var h='<button class="btn sec" style="margin:0 0 10px;padding:8px;font-size:14px;width:auto;display:inline-block" onclick="adVoltaCl()">← Clientes</button><h3>'+esc(c.nome)+'</h3><div class="peq">'+esc(c.tel)+(c.conta?' · cliente de conta':'')+'</div>'+(c.endereco?'<div class="peq">'+esc(c.endereco)+'</div>':'')+'<h3>Últimos pedidos</h3>';
+    var h='<button class="btn sec" style="margin:0 0 10px;padding:8px;font-size:14px;width:auto;display:inline-block" onclick="adVoltaCl()">← Clientes</button><h3>'+(a.ed?'<input id="cln" maxlength="60" value="'+esc(c.nome==="Sem nome"?"":c.nome)+'" onkeydown="if(event.key===\'Enter\')adSalvaNome()" style="width:100%;padding:12px;font-size:16px;box-sizing:border-box"><div style="display:flex;gap:8px"><button class="btn" style="margin:8px 0" onclick="adSalvaNome()"'+(a.carregando?' disabled':'')+'>Salvar nome</button><button class="btn sec" style="margin:8px 0" onclick="adEditaNome(false)">Cancelar</button></div>':esc(c.nome)+' <span onclick="adEditaNome(true)" title="Editar nome" style="cursor:pointer;vertical-align:middle;margin-left:6px"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="var(--c)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></span>')+'</h3><div class="peq">'+esc(c.tel)+(c.conta?' · cliente de conta':'')+'</div>'+(c.endereco?'<div class="peq">'+esc(c.endereco)+'</div>':'')+'<h3>Últimos pedidos</h3>';
     if(!d.pedidos.length)return h+'<div class="peq">Nenhum pedido finalizado.</div>';
     return h+d.pedidos.map(function(p){return '<div style="background:#fff;border:1px solid #ddd;border-radius:10px;padding:10px;margin:8px 0"><div><b>#'+(p.numero||p.id)+'</b> · '+esc(p.data)+' '+esc(p.hora)+' · '+esc(p.origem)+'<span style="float:right"><b>'+brl(p.valor)+'</b></span></div><div class="peq">'+esc(p.itens||"")+'</div><div class="peq">'+esc(p.forma)+(p.pago?' · pago':'')+'</div></div>'}).join("")}
   var h2='<input id="clb" type="search" placeholder="Buscar por nome ou telefone" value="'+esc(a.clBusca)+'" oninput="adBuscaCl(this.value)" style="width:100%;padding:12px;font-size:16px;margin-bottom:8px;box-sizing:border-box">';
