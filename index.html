@@ -76,7 +76,7 @@
 <nav id="nav"></nav>
 <script>
 /* ===== Configuração ===== */
-var VERSAO="2026-12-01.5";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-02.1";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var BASE="https://boldsquid-n8n.cloudfy.live/webhook/app-pedidos/";
 var REST={
   familiar:{nome:"Restaurante Familiar",curto:"Familiar",cor:"#7a1f3d",claro:"#f6e6eb",logo:"logo-familiar.png",desc:"Almoço: marmitas e comida por quilo",zap:"554699877721"},
@@ -727,7 +727,7 @@ function adConfig(){
 function adCfgSalva(k,v){
   S.ad.cfgMsg="";S.ad.cfgErro="";
   post("config-salvar",{token:token(),chave:k,valor:v}).then(function(r){
-    if(r&&r.ok){S.ad.cfg[k]=r.valor;S.ad.cfgMsg=r.mudou?"✅ Salvo: "+r.rotulo+". A equipe foi avisada no grupo.":"Sem mudança.";if(r.mudou)track("admin_config",{chave:k})}
+    if(r&&r.ok){S.ad.cfg[k]=r.valor;S.ad.cfgMsg=r.mudou?"✅ Salvo: "+r.rotulo+(r.grupo?". A equipe foi avisada no grupo.":"."):"Sem mudança.";if(r.mudou)track("admin_config",{chave:k})}
     else S.ad.cfgErro=CFG_ERR[r&&r.erro]||CFG_ERR.falha;
     render()}).catch(function(){S.ad.cfgErro=CFG_ERR.falha;render()})}
 function adCfgTem(k){return S.ad.cfg&&S.ad.cfg[k]!==undefined}
