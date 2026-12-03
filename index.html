@@ -76,7 +76,7 @@
 <nav id="nav"></nav>
 <script>
 /* ===== Configuração ===== */
-var VERSAO="2026-12-02.2";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-03.1";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var BASE="https://boldsquid-n8n.cloudfy.live/webhook/app-pedidos/";
 var REST={
   familiar:{nome:"Restaurante Familiar",curto:"Familiar",cor:"#7a1f3d",claro:"#f6e6eb",logo:"logo-familiar.png",desc:"Almoço: marmitas e comida por quilo",zap:"554699877721"},
@@ -767,6 +767,8 @@ function vAdConfig(){
     adCfgIn("entrega_km_max","Km máximo","num","km"));
   return h+'<div class="peq">Cada mudança vale na hora e avisa o grupo da equipe no WhatsApp. Se o valor for inválido, o campo volta ao valor anterior.</div>'}
 /* ===== ADMIN: Tempo real e Pedidos do dia (só leitura). O banco confere o ADMIN e devolve só o restaurante logado. ===== */
+function tagOrigem(o){var m={APP:["#cfe2ff","#084298","App"],EQUIPE:["#e2d9f3","#432874","Equipe"],WHATSAPP:["#d1e7dd","#0f5132","WhatsApp"],FIXO:["#fff3cd","#664d03","Fixo"]}[o]||["#e9ecef","#495057",o||""];
+  return '<span style="background:'+m[0]+';color:'+m[1]+';border-radius:6px;padding:1px 7px;font-size:12px;font-weight:600">'+esc(m[2])+'</span>'}
 function adTempo(silente){
   if(!silente){S.ad.carregando=true;S.ad.erro="";render()}
   var meu=S.slug;
@@ -782,9 +784,8 @@ function vAdTempo(){
   var h='<div class="peq">Atualiza sozinho a cada 30 segundos.</div><div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0">'+
     cx("Pedidos de hoje",t.total)+cx("Vendido hoje",brl(t.valor_total))+
     cx("Pelo app",o.app||0)+cx("Vendido pelo app",brl(t.valor_app))+
-    cx("Pelo WhatsApp",o.whatsapp||0)+(S.slug==="familiar"?cx("Fixos",o.fixo||0):cx("Cancelados",t.cancelados))+
+    cx("Pelo WhatsApp (cliente)",o.whatsapp||0)+cx("Pela equipe",o.equipe||0)+(S.slug==="familiar"?cx("Fixos",o.fixo||0):"")+cx("Cancelados",t.cancelados)+
     cx("Entrega",t.entrega)+cx("Retirada",t.retirada)+'</div>';
-  if(S.slug==="familiar")h+='<div class="peq">Cancelados hoje: <b>'+t.cancelados+'</b></div>';
   h+='<div class="peq">Sem imprimir: <b style="color:'+(t.sem_imprimir>0?'#b00020':'#0f5132')+'">'+t.sem_imprimir+'</b></div>';
   var fp=Object.keys(pg);if(fp.length)h+='<h3>Formas de pagamento</h3><div>'+fp.map(function(k){return esc(k)+': <b>'+pg[k]+'</b>'}).join(" · ")+'</div>';
   var hs=Object.keys(ph).map(Number).sort(function(a,b){return a-b}),mx=1;hs.forEach(function(k){if(ph[k]>mx)mx=ph[k]});
@@ -799,7 +800,7 @@ function adPedidos(dia){
     render()}).catch(function(){S.ad.carregando=false;S.ad.erro="Não consegui falar com o servidor.";render()})}
 function adFiltro(f){S.ad.pdFiltro=f;render()}
 function vAdPedidos(){
-  var a=S.ad,fl=[["todos","Todos"],["APP","App"],["WHATSAPP","WhatsApp"]];if(S.slug==="familiar")fl.push(["FIXO","Fixos"]);
+  var a=S.ad,fl=[["todos","Todos"],["APP","App"],["EQUIPE","Equipe"],["WHATSAPP","WhatsApp"]];if(S.slug==="familiar")fl.push(["FIXO","Fixos"]);
   var h='<input type="date" value="'+esc(a.pdData)+'" max="'+hojeBR()+'" onchange="adPedidos(this.value)" style="padding:10px;font-size:16px;margin-bottom:8px">';
   h+='<div style="display:flex;gap:6px;margin-bottom:10px">'+fl.map(function(x){return '<button class="btn'+(a.pdFiltro===x[0]?'':' sec')+'" style="margin:0;padding:8px;font-size:14px" onclick="adFiltro(\''+x[0]+'\')">'+x[1]+'</button>'}).join("")+'</div>';
   if(a.carregando&&!a.pd)return h+'<div class="peq">Carregando…</div>';
@@ -807,7 +808,7 @@ function vAdPedidos(){
   if(!l.length)return h+'<div class="peq">Nenhum pedido neste filtro.</div>';
   var tot=0;l.forEach(function(p){tot+=Number(p.valor)||0});
   h+='<div class="peq">'+l.length+' pedido(s) · '+brl(tot)+'</div>';
-  return h+l.map(function(p){return '<div style="background:#fff;border:1px solid #ddd;border-radius:10px;padding:10px;margin:8px 0"><div><b>#'+(p.numero||p.id)+'</b> · '+esc(p.hora)+' · '+esc(p.origem)+'<span style="float:right"><b>'+brl(p.valor)+'</b></span></div><div>'+esc(p.cliente)+(p.tel?' · '+esc(p.tel):'')+'</div><div class="peq">'+esc(p.itens||"")+'</div><div class="peq">'+esc(p.tipo)+' · '+esc(p.forma)+(p.pago?' · pago':'')+'</div></div>'}).join("")}
+  return h+l.map(function(p){return '<div style="background:#fff;border:1px solid #ddd;border-radius:10px;padding:10px;margin:8px 0"><div><b>#'+(p.numero||p.id)+'</b> · '+esc(p.hora)+' · '+tagOrigem(p.origem)+'<span style="float:right"><b>'+brl(p.valor)+'</b></span></div><div>'+esc(p.cliente)+(p.tel?' · '+esc(p.tel):'')+'</div><div class="peq">'+esc(p.itens||"")+'</div><div class="peq">'+esc(p.tipo)+' · '+esc(p.forma)+(p.pago?' · pago':'')+'</div></div>'}).join("")}
 /* ===== ADMIN: Clientes e Relatórios (só leitura) ===== */
 var clT=null;
 function adClientes(b){
@@ -837,7 +838,7 @@ function vAdClientes(){
   if(d){var c=d.cliente;
     var h='<button class="btn sec" style="margin:0 0 10px;padding:8px;font-size:14px;width:auto;display:inline-block" onclick="adVoltaCl()">← Clientes</button><h3>'+(a.ed?'<input id="cln" maxlength="60" value="'+esc(c.nome==="Sem nome"?"":c.nome)+'" onkeydown="if(event.key===\'Enter\')adSalvaNome()" style="width:100%;padding:12px;font-size:16px;box-sizing:border-box"><div style="display:flex;gap:8px"><button class="btn" style="margin:8px 0" onclick="adSalvaNome()"'+(a.carregando?' disabled':'')+'>Salvar nome</button><button class="btn sec" style="margin:8px 0" onclick="adEditaNome(false)">Cancelar</button></div>':esc(c.nome)+' <span onclick="adEditaNome(true)" title="Editar nome" style="cursor:pointer;vertical-align:middle;margin-left:6px"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="var(--c)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></span>')+'</h3><div class="peq">'+esc(c.tel)+(c.conta?' · cliente de conta':'')+'</div>'+(c.endereco?'<div class="peq">'+esc(c.endereco)+'</div>':'')+'<h3>Últimos pedidos</h3>';
     if(!d.pedidos.length)return h+'<div class="peq">Nenhum pedido finalizado.</div>';
-    return h+d.pedidos.map(function(p){return '<div style="background:#fff;border:1px solid #ddd;border-radius:10px;padding:10px;margin:8px 0"><div><b>#'+(p.numero||p.id)+'</b> · '+esc(p.data)+' '+esc(p.hora)+' · '+esc(p.origem)+'<span style="float:right"><b>'+brl(p.valor)+'</b></span></div><div class="peq">'+esc(p.itens||"")+'</div><div class="peq">'+esc(p.forma)+(p.pago?' · pago':'')+'</div></div>'}).join("")}
+    return h+d.pedidos.map(function(p){return '<div style="background:#fff;border:1px solid #ddd;border-radius:10px;padding:10px;margin:8px 0"><div><b>#'+(p.numero||p.id)+'</b> · '+esc(p.data)+' '+esc(p.hora)+' · '+tagOrigem(p.origem)+'<span style="float:right"><b>'+brl(p.valor)+'</b></span></div><div class="peq">'+esc(p.itens||"")+'</div><div class="peq">'+esc(p.forma)+(p.pago?' · pago':'')+'</div></div>'}).join("")}
   var h2='<input id="clb" type="search" placeholder="Buscar por nome ou telefone" value="'+esc(a.clBusca)+'" oninput="adBuscaCl(this.value)" style="width:100%;padding:12px;font-size:16px;margin-bottom:8px;box-sizing:border-box">';
   if(a.carregando&&!a.cl)return h2+'<div class="peq">Carregando…</div>';
   var l=a.cl||[];if(!l.length)return h2+'<div class="peq">Nenhum cliente encontrado.</div>';
@@ -859,7 +860,7 @@ function vAdRelatorio(){
   function cx(rot,val){return '<div style="flex:1 1 45%;background:#fff;border:1px solid #ddd;border-radius:10px;padding:10px;text-align:center"><div style="font-size:20px;font-weight:700">'+val+'</div><div class="peq">'+rot+'</div></div>'}
   h+='<div style="display:flex;flex-wrap:wrap;gap:8px">'+cx("Pedidos",r.pedidos)+cx("Pelo app",r.pedidos_app)+cx("Vendido no app",brl(r.vendido_app))+cx("Ticket médio do app",brl(r.ticket_app))+'</div>';
   var pd=r.por_dia||[];
-  pd.forEach(function(x){x.total=x.app+x.whatsapp+x.fixo});
+  pd.forEach(function(x){x.total=x.app+x.whatsapp+x.fixo+(x.equipe||0)});
   h+=relBarras("Pedidos por dia",pd,"total")+relBarras("Vendido pelo app por dia",pd,"vendido_app",brl)+relBarras("Clientes novos por dia",pd,"novos");
   var pg=r.pagamento_app||{},k=Object.keys(pg);
   if(k.length)h+='<h3>Pagamento no app</h3><div>'+k.map(function(x){return esc(x)+': <b>'+pg[x]+'</b>'}).join(" · ")+'</div>';
