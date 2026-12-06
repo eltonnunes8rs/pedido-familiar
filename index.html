@@ -76,7 +76,7 @@
 <nav id="nav"></nav>
 <script>
 /* ===== Configuração ===== */
-var VERSAO="2026-12-03.1";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-06.1";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var BASE="https://boldsquid-n8n.cloudfy.live/webhook/app-pedidos/";
 var REST={
   familiar:{nome:"Restaurante Familiar",curto:"Familiar",cor:"#7a1f3d",claro:"#f6e6eb",logo:"logo-familiar.png",desc:"Almoço: marmitas e comida por quilo",zap:"554699877721"},
@@ -721,7 +721,7 @@ var CFG_ERR={valor_invalido:"Valor inválido. Confira e tente de novo.",chave_in
 function adConfig(){
   S.ad.carregando=true;render();
   post("config-ler",{token:token()}).then(function(r){S.ad.carregando=false;
-    if(r&&r.ok){S.ad.cfg=r.itens||{};S.ad.cfgErro=""}
+    if(r&&r.ok){S.ad.cfg=r.itens||{};S.ad.cfgErro="";adSemInit()}
     else S.ad.cfgErro=(r&&r.erro==="sem_permissao")?"Sem permissão.":"Não consegui abrir as configurações.";
     render()}).catch(function(){S.ad.carregando=false;S.ad.cfgErro="Não consegui falar com o servidor.";render()})}
 function adCfgSalva(k,v){
@@ -738,6 +738,27 @@ function adCfgOp(k,l,ops,dica){if(!adCfgTem(k))return"";var a=String(S.ad.cfg[k]
   return h+'</div></div>'}
 function adCfgIn(k,l,tipo,suf,dica){if(!adCfgTem(k))return"";var v=String(S.ad.cfg[k]);
   return '<div class="linha" style="align-items:center;padding:8px 0"><span style="flex:1;min-width:0"><b>'+l+'</b>'+(dica?'<div class="peq">'+dica+'</div>':'')+'</span><span style="flex:none;white-space:nowrap">'+(tipo==="time"?'<input type="time" value="'+esc(v)+'" onchange="adCfgSalva(\''+k+'\',this.value)" style="width:110px;padding:7px;font-size:15px">':(suf==="R$"?'R$ ':'')+'<input inputmode="decimal" value="'+esc(v.replace(".",suf==="R$"?",":"."))+'" onchange="adCfgSalva(\''+k+'\',this.value)" style="width:70px;padding:7px;font-size:15px">'+(suf&&suf!=="R$"?' '+suf:''))+'</span></div>'}
+/* Dias e horários: rascunho local; só grava (e avisa o grupo) quando toca em "Salvar dias e horários". Valor: "1=07:00-22:00;...;0=F" (F = fechado) */
+var SEM_ORD=[1,2,3,4,5,6,0],SEM_NOME=["Domingo","Segunda","Terça","Quarta","Quinta","Sexta","Sábado"];
+function adSemInit(){var v=String((S.ad.cfg&&S.ad.cfg.semana)||""),o={};
+  v.split(";").forEach(function(p){var m=p.match(/^([0-6])=(F|(\d\d:\d\d)-(\d\d:\d\d))$/);if(m)o[m[1]]=m[2]==="F"?{f:true,ab:"07:00",fe:"22:00"}:{f:false,ab:m[3],fe:m[4]}});
+  S.ad.sem=o}
+function adSemSet(d,campo,v){var x=S.ad.sem[d];if(!x)return;x[campo]=v;S.ad.cfgMsg="";if(campo==="f")render()}
+function adSemSalva(){var o=S.ad.sem,p=[],i;
+  for(i=0;i<7;i++){var d=SEM_ORD[i],x=o[d];if(!x){S.ad.cfgErro="Não consegui ler os dias. Feche e abra as configurações.";render();return}
+    if(!x.f&&(!/^\d\d:\d\d$/.test(x.ab)||!/^\d\d:\d\d$/.test(x.fe)||x.ab>=x.fe)){S.ad.cfgErro=SEM_NOME[d]+": a hora de abrir precisa ser menor que a de fechar.";S.ad.cfgMsg="";render();return}
+    p.push(d+"="+(x.f?"F":x.ab+"-"+x.fe))}
+  S.ad.cfgMsg="";S.ad.cfgErro="";
+  post("config-salvar",{token:token(),chave:"semana",valor:p.join(";")}).then(function(r){
+    if(r&&r.ok){S.ad.cfg.semana=p.join(";");S.ad.cfgMsg=r.mudou?"✅ Dias e horários salvos"+(r.grupo?". A equipe foi avisada no grupo.":"."):"Sem mudança.";if(r.mudou)track("admin_config",{chave:"semana"})}
+    else S.ad.cfgErro=CFG_ERR[r&&r.erro]||CFG_ERR.falha;
+    render()}).catch(function(){S.ad.cfgErro=CFG_ERR.falha;render()})}
+function adCfgSemana(){if(!adCfgTem("semana")||!S.ad.sem)return"";var h="";
+  SEM_ORD.forEach(function(d){var x=S.ad.sem[d]||{f:true,ab:"07:00",fe:"22:00"};
+    h+='<div style="padding:8px 0;border-top:1px solid #eee"><div class="linha" style="align-items:center;padding:0"><b style="flex:1">'+SEM_NOME[d]+'</b>'+
+      '<button onclick="adSemSet('+d+',\'f\','+(x.f?"false":"true")+')" aria-pressed="'+(!x.f)+'" style="flex:none;padding:6px 12px;border-radius:15px;border:0;color:#fff;font-size:14px;background:'+(x.f?"#bbb":"#0a7a3d")+'">'+(x.f?"Fechado":"Aberto")+'</button></div>'+
+      (x.f?'':'<div style="margin-top:6px;white-space:nowrap">Das <input type="time" value="'+esc(x.ab)+'" oninput="adSemSet('+d+',\'ab\',this.value)" style="width:110px;padding:7px;font-size:15px"> às <input type="time" value="'+esc(x.fe)+'" oninput="adSemSet('+d+',\'fe\',this.value)" style="width:110px;padding:7px;font-size:15px"></div>')+'</div>'});
+  return h+'<button class="btn" style="margin-top:10px" onclick="adSemSalva()">Salvar dias e horários</button><div class="peq" style="margin-top:6px">Vale para o app e para o robô (dia fechado = ninguém pede). Os horários "Abre às / Fecha às" acima ficam como horário padrão do robô.</div>'}
 function vAdConfig(){
   var a=S.ad,h="";
   if(a.carregando||!a.cfg)return(a.cfgErro?'<div class="aviso">'+esc(a.cfgErro)+'</div>':'<p class="peq">Carregando…</p>');
@@ -753,6 +774,7 @@ function vAdConfig(){
     adCfgSw("menu_botao_app","Botão do app no menu"));
   h+=g("Horários",
     adCfgIn("horario_abre","Abre às","time")+adCfgIn("horario_fecha","Fecha às","time")+adCfgIn("fixos_aviso_hora","Aviso dos fixos às","time"));
+  h+=g("Dias e horários",adCfgSemana());
   h+=g("Lembretes e pedidos",
     adCfgIn("lembrete_pedido_min","Lembrar o cliente com pedido aberto","num","min")+
     adCfgIn("lembrete_grupo_min","Avisar o grupo depois do lembrete","num","min")+
