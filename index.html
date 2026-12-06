@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Versão 23/11/2026 — App de pedidos Restaurante Familiar + Esquinão Lanchonete (tela de escolha, login único por código no WhatsApp, pedido, Meus pedidos, endereços e métricas ligados ao banco). ?fechado=1 simula fechado; ?falha=1 mostra a tela de falha; ?r=esquinao abre direto num restaurante. -->
+<!-- Versão 06/12/2026 — Agendar pedido (dia + horário; "pedir para mais tarde" quando fechado). Anterior 23/11/2026 — App de pedidos Restaurante Familiar + Esquinão Lanchonete (tela de escolha, login único por código no WhatsApp, pedido, Meus pedidos, endereços e métricas ligados ao banco). ?fechado=1 simula fechado; ?falha=1 mostra a tela de falha; ?r=esquinao abre direto num restaurante. -->
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
@@ -76,7 +76,7 @@
 <nav id="nav"></nav>
 <script>
 /* ===== Configuração ===== */
-var VERSAO="2026-12-03.1";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-06.1";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var BASE="https://boldsquid-n8n.cloudfy.live/webhook/app-pedidos/";
 var REST={
   familiar:{nome:"Restaurante Familiar",curto:"Familiar",cor:"#7a1f3d",claro:"#f6e6eb",logo:"logo-familiar.png",desc:"Almoço: marmitas e comida por quilo",zap:"554699877721"},
@@ -93,8 +93,8 @@ var TOK={};try{TOK=JSON.parse(lsGet("pf_tok","{}"))||{}}catch(e){TOK={}}
 var S={slug:null,view:"escolha",modo:null,grupo:null,cart:[],sheet:null,
   end:{apelido:"",local:"",rua:"",num:"",comp:""},pag:"Pix",troco:"",talh:0,
   nome:lsGet("pf_nome",""),telDig:lsGet("pf_tel",""),nomeDig:"",codigoDig:"",loginPasso:"tel",msg:"",volta:"checkout",
-  enviando:false,chave:null,meus:null,meusCarregando:false,enderecos:[],convenio:false,ultimo:null,zapBtn:false};
-var CARD=null,STATUS="escolha";   // escolha | carregando | ok | falha | desligado
+  enviando:false,chave:null,agenda:null,agSel:null,meus:null,meusCarregando:false,enderecos:[],convenio:false,ultimo:null,zapBtn:false};
+var CARD=null,CARD0=null,ABERTO_REAL=true,STATUS="escolha";   // escolha | carregando | ok | falha | desligado
 var HORA=null,AGORA0=0,T0=0,ABERTO=true,ENTREGA_OK=true,PRECO_TALHER=1;
 function token(){return S.slug?(TOK[S.slug]||""):""}
 function setToken(slug,t){TOK[slug]=t;lsSet("pf_tok",JSON.stringify(TOK))}
@@ -102,7 +102,7 @@ function post(p,b){return fetch(BASE+p,{method:"POST",headers:{"Content-Type":"a
 function devId(){var d=lsGet("pf_dev","");if(!d){d=Math.random().toString(36).slice(2,10)+Date.now().toString(36);lsSet("pf_dev",d)}return d}
 function track(ev,dados){try{if(/[?&](fechado|falha)/.test(location.search))return;fetch(BASE+"evento",{method:"POST",keepalive:true,headers:{"Content-Type":"application/json"},body:JSON.stringify({slug:S.slug||"",token:token(),dev:devId(),evento:ev,dados:dados||{}})}).catch(function(){})}catch(e){}}
 function hojeTxt(){var d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()}
-function salvar(){if(!S.slug)return;lsSet("pf_c_"+S.slug,JSON.stringify({dia:hojeTxt(),cart:S.cart,modo:S.modo,end:S.end,pag:S.pag,troco:S.troco,talh:S.talh}))}
+function salvar(){if(!S.slug||S.agenda)return;lsSet("pf_c_"+S.slug,JSON.stringify({dia:hojeTxt(),cart:S.cart,modo:S.modo,end:S.end,pag:S.pag,troco:S.troco,talh:S.talh}))}
 function carregaCarrinho(){
   try{var C=JSON.parse(lsGet("pf_c_"+S.slug,"null"));
     if(C&&C.dia===hojeTxt()){S.cart=C.cart||[];S.modo=C.modo||null;S.end=C.end||S.end;S.pag=C.pag||"Pix";S.troco=C.troco||"";S.talh=C.talh||0}
@@ -120,11 +120,57 @@ function telFmt(t){var d=String(t||"").replace(/\D/g,"");if(d.length>=12&&d.inde
 function tema(){var r=REST[S.slug]||REST.familiar;document.documentElement.style.setProperty("--c",r.cor);document.documentElement.style.setProperty("--cl",r.claro);var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content",r.cor);document.title=S.slug&&REST[S.slug]?"Pedidos "+r.curto:"Pedidos"}
 function recalc(){
   if(!HORA)return;
-  if(/[?&]fechado/.test(location.search)){ABERTO=false;return}
+  if(/[?&]fechado/.test(location.search)){ABERTO=false;ABERTO_REAL=false;if(!S.agenda)return}
   var a=agoraTxt();
-  ABERTO=CARD.dia_aberto!==false&&a>=HORA.abre&&a<HORA.fecha;
+  if(!/[?&]fechado/.test(location.search))ABERTO=CARD.dia_aberto!==false&&a>=HORA.abre&&a<HORA.fecha;
+  ABERTO_REAL=ABERTO;
   ENTREGA_OK=!HORA.entrega||a<HORA.entrega;
+  if(S.agenda){ABERTO=true;var ea=entregaAte();ENTREGA_OK=!ea||S.agenda.hora<ea}
   if(!ENTREGA_OK&&S.modo==="Entrega")S.modo="Retirada";
+}
+/* ===== Agendar pedido ===== */
+function temAgenda(){return !!(CARD0&&CARD0.agenda&&CARD0.agenda.ativo&&CARD0.agenda.dias&&CARD0.agenda.dias.length)}
+function diaAg(d){var a=(CARD0&&CARD0.agenda&&CARD0.agenda.dias)||[];return a.filter(function(x){return x.data===d})[0]}
+function entregaAte(){return S.agenda?((diaAg(S.agenda.data)||{}).entrega_ate||""):((HORA&&HORA.entrega)||"")}
+function aplicaDia(d){
+  CARD=JSON.parse(JSON.stringify(CARD0));
+  var dia=d&&diaAg(d);if(!dia)return;
+  CARD.grupos.forEach(function(g){g.itens.forEach(function(i){if(dia.precos&&dia.precos[i.chave]!=null)i.preco=Number(dia.precos[i.chave])})});
+  CARD.cardapio_dia=dia.cardapio_dia||null;
+  if(CARD.quilo&&dia.preco_kg!=null)CARD.quilo.preco_kg=Number(dia.preco_kg);
+}
+function irAgenda(){S.agSel=S.agenda?{data:S.agenda.data,hora:S.agenda.hora}:{data:null,hora:null};ir("agenda")}
+function agDia(d){S.agSel={data:d,hora:null};render()}
+function agHora(x){S.agSel.hora=x;render()}
+function agConfirma(){
+  var g=S.agSel;if(!g||!g.data||!g.hora)return;
+  var mudou=!S.agenda||S.agenda.data!==g.data;
+  if(mudou&&S.cart.length&&!confirm("Ao mudar o dia, o cardápio muda e o carrinho será esvaziado. Continuar?"))return;
+  var dia=diaAg(g.data);if(!dia)return;
+  S.agenda={data:g.data,hora:g.hora,rotulo:dia.rotulo};
+  if(mudou){aplicaDia(g.data);S.cart=[];S.talh=0;S.chave=null}
+  track("agendou_escolha",{data:g.data,hora:g.hora});
+  recalc();ir("home");
+}
+function agLimpa(){S.agenda=null;aplicaDia(null);S.cart=[];S.talh=0;S.chave=null;carregaCarrinho();recalc();ir("home")}
+function vAgenda(){
+  var sel=S.agSel||{},dias=(CARD0&&CARD0.agenda&&CARD0.agenda.dias)||[];
+  var h='<header>Agendar pedido<small>'+esc((REST[S.slug]||{}).curto||"")+'</small></header><div class="pad"><h2>Para qual dia?</h2>';
+  function chip(on,fn,t){return'<span class="chip" style="'+(on?'background:var(--c);color:#fff;border-color:var(--c)':'')+'" onclick="'+fn+'">'+esc(t)+'</span>'}
+  dias.forEach(function(d){h+=chip(sel.data===d.data,"agDia('"+d.data+"')",d.rotulo)});
+  var dia=sel.data&&diaAg(sel.data);
+  if(dia){h+='<h2>Que horas?</h2>';dia.horarios.forEach(function(x){h+=chip(sel.hora===x,"agHora('"+x+"')",x)});
+    h+='<div class="peq">O pedido vai para a cozinha pouco antes do horário. Você paga na entrega ou na retirada, como sempre. Dá para cancelar em “Pedidos” até ele ir para a cozinha.</div>'}
+  if(sel.data&&sel.hora)h+='<button class="btn" onclick="agConfirma()">Continuar com '+esc(dia.rotulo.toLowerCase())+' às '+esc(sel.hora)+'</button>';
+  if(S.agenda&&ABERTO_REAL)h+='<button class="btn sec" onclick="agLimpa()">Pedir agora, sem agendar</button>';
+  return h+'<button class="rm" onclick="ir(\'home\')">Voltar</button></div>';
+}
+function cancelaAg(id){
+  if(!confirm("Cancelar este pedido agendado?"))return;
+  post("cancelar",{token:token(),pedido:id}).then(function(r){
+    if(r&&r.ok){track("cancelou_agendado");carregaMeus();render()}
+    else alert(r&&r.motivo==="nao_pode_cancelar"?"Esse pedido já foi para a cozinha e não dá mais para cancelar por aqui. Chame o restaurante pelo WhatsApp.":"Não consegui cancelar agora. Tente de novo.")
+  }).catch(function(){alert("Sem conexão. Tente de novo.")})
 }
 function gruposVisiveis(){var g=(CARD&&CARD.grupos)||[];return g}
 function grupoPorCat(c){var a=gruposVisiveis().filter(function(x){return x.categoria===c});return a[0]}
@@ -175,7 +221,7 @@ function vInstalar(){
 
 /* ===== Escolha do restaurante e cardápio ===== */
 function escolher(slug){
-  S.slug=slug;S.view="home";S.sheet=null;S.meus=null;CARD=null;HORA=null;adReset();
+  S.slug=slug;S.view="home";S.sheet=null;S.meus=null;CARD=null;CARD0=null;S.agenda=null;S.agSel=null;HORA=null;adReset();
   carregaCarrinho();lsSet("pf_ultimo",slug);tema();
   STATUS=/[?&]falha/.test(location.search)?"falha":"carregando";render();
   if(STATUS==="falha"){track("falha_cardapio");return}
@@ -183,13 +229,22 @@ function escolher(slug){
   fetch(BASE+"cardapio?slug="+encodeURIComponent(slug)).then(function(r){if(!r.ok)throw new Error(r.status);return r.json()}).then(function(d){
     if(S.slug!==meu)return;
     if(!d||d.ok!==true){STATUS="desligado";render();return}
-    CARD=d;
+    CARD=d;CARD0=JSON.parse(JSON.stringify(d));
     HORA={abre:d.horario_abre||"00:00",fecha:d.horario_fecha||"23:59",entrega:d.entrega_ate||""};
     AGORA0=minTxt(String(d.agora||"").slice(11,16));T0=Date.now();
     if(d.preco_talher!=null&&!isNaN(Number(d.preco_talher)))PRECO_TALHER=Number(d.preco_talher);
     S.grupo=(abas()[0]||{}).id||null;
     STATUS="ok";track("abriu",{aberto:true,logado:!!token()});render();checaAdmin();
   }).catch(function(e){console.log("API falhou",e);if(S.slug===meu){STATUS="falha";track("falha_cardapio");render()}});
+}
+function carregaAgenda(){
+  var meu=S.slug;
+  fetch(BASE+"cardapio?slug="+encodeURIComponent(meu)).then(function(r){return r.json()}).then(function(d){
+    if(S.slug!==meu||!d||d.ok!==true)return;
+    CARD0=JSON.parse(JSON.stringify(d));
+    if(S.agenda&&diaAg(S.agenda.data))aplicaDia(S.agenda.data);
+    S.agSel={data:S.agenda?S.agenda.data:null,hora:null};ir("agenda")
+  }).catch(function(){render()})
 }
 function trocarRest(){adReset();S.slug=null;S.view="escolha";STATUS="escolha";tema();render();window.scrollTo(0,0)}
 function ir(v){
@@ -210,17 +265,20 @@ function vEscolha(){
 }
 function vHome(){
   var r=REST[S.slug],H=HORA||{abre:"",fecha:"",entrega:""};
-  var h='<header><span>'+esc(r.nome)+'</span><span><small>'+(ABERTO?"Aberto para pedidos":"Fechado")+'</small> <button onclick="trocarRest()">trocar</button></span></header><div class="pad">';
+  var h='<header><span>'+esc(r.nome)+'</span><span><small>'+(S.agenda?"Agendando":(ABERTO?"Aberto para pedidos":"Fechado"))+'</small> <button onclick="trocarRest()">trocar</button></span></header><div class="pad">';
   if(ABERTO){
+    if(S.agenda)h+='<div class="box"><b>📅 Pedido agendado para '+esc(S.agenda.rotulo.toLowerCase())+' às '+esc(S.agenda.hora)+'</b><button class="rm" onclick="irAgenda()">Mudar dia ou horário</button></div>';
     h+='<h2>Como quer receber?</h2>';
     if(ENTREGA_OK)h+='<button class="btn" onclick="escolherModo(\'Entrega\')">🛵 Entrega</button>';
     h+='<button class="btn" onclick="escolherModo(\'Retirada\')">🏪 Retirada</button>';
-    if(HORA&&HORA.entrega)h+='<div class="peq">'+(ENTREGA_OK?'Entrega até as '+HORA.entrega+'. Depois disso, só retirada.':'Depois das '+HORA.entrega+' o pedido é só para retirada.')+'</div>';
+    if(entregaAte())h+='<div class="peq">'+(ENTREGA_OK?'Entrega até as '+entregaAte()+'. Depois disso, só retirada.':'Depois das '+entregaAte()+' o pedido é só para retirada.')+'</div>';
+    if(!S.agenda&&temAgenda())h+='<button class="btn sec" onclick="irAgenda()">📅 Agendar para depois</button>';
   }else{
     var a=agoraTxt(),qdo='Hoje os pedidos pelo app são feitos das '+H.abre+' às '+H.fecha+'.';
     if(CARD&&CARD.dia_aberto===false)h+='<h2>Hoje não estamos recebendo pedidos</h2><p>Volte no próximo dia de funcionamento.</p>';
     else if(a<H.abre)h+='<h2>Ainda não estamos recebendo pedidos</h2><p>'+qdo+'</p>';
     else h+='<h2>Pedidos encerrados por hoje</h2><p>'+qdo+'</p>';
+    if(temAgenda())h+='<button class="btn" onclick="irAgenda()">📅 Pedir para mais tarde</button>';
     h+='<button class="btn sec" onclick="ir(\'pedidos\')">Ver meus pedidos</button>';
   }
   return h+vInstalar()+'<div class="peq" style="text-align:center;margin-top:18px">versão '+VERSAO+'</div></div>';
@@ -348,6 +406,7 @@ function addBebida(chave){var b=itemPor(chave);if(!b)return;var ex=S.cart.filter
 
 function vCheckout(){
   var h='<header>Fechar pedido<small>'+esc(S.modo||"")+'</small></header><div class="pad">';
+  if(S.agenda)h+='<div class="aviso" style="background:#e8f1ff;color:#0b4ea2">📅 Agendado para <b>'+esc(S.agenda.rotulo.toLowerCase())+' às '+esc(S.agenda.hora)+'</b> · <a onclick="irAgenda()" style="text-decoration:underline">mudar</a></div>';
   h+='<div class="box"><b>Seu pedido</b>';
   S.cart.forEach(function(l){var nm=nomesMarcados(l.marcados);h+='<div class="linha"><span>'+l.qtd+'x '+esc(l.nome)+'</span><span>'+(l.quilo?'a pesar':brl(l.preco*l.qtd))+'</span></div>'+(nm.length?'<div class="peq">'+esc(nm.join(", "))+'</div>':'')+(l.acai?'<div class="peq">'+esc(acaiTxt(l.acai))+'</div>':'')+(l.quilo?'<div class="peq">'+pesTxt(l)+'</div>':'')+(l.obs?'<div class="peq">Obs: '+esc(l.obs)+'</div>':'')});
   h+='<button class="rm" onclick="ir(\'cart\')">Alterar itens</button></div>';
@@ -389,7 +448,8 @@ function salvaEndBanco(){var tk=token();if(!tk)return;var b=endParaBanco(S.end);
 
 function msgErro(m){m=String(m||"");
   if(m==="fechado")return"O restaurante não está recebendo pedidos agora.";
-  if(m==="entrega_encerrada")return"Depois das "+((HORA&&HORA.entrega)||"")+" só fazemos retirada. Volte e escolha Retirada.";
+  if(m==="entrega_encerrada")return"Depois das "+entregaAte()+" só fazemos retirada. Volte e escolha Retirada.";
+  if(m==="agenda_indisponivel")return"Esse horário não está mais disponível. Escolha outro.";
   if(m.indexOf("indisponivel")===0)return"Um item do seu carrinho acabou ou saiu do cardápio. Volte ao cardápio e confira.";
   if(m==="muitos_pedidos")return"Muitos pedidos seguidos. Chame o restaurante pelo WhatsApp.";
   if(m==="endereco_incompleto")return"Preencha rua e número.";
@@ -397,7 +457,7 @@ function msgErro(m){m=String(m||"");
   return"Não consegui enviar o pedido. Tente de novo ou chame o restaurante pelo WhatsApp."}
 function finalizar(){
   recalc();
-  if(S.modo==="Entrega"&&!ENTREGA_OK){alert("Depois das "+HORA.entrega+" só fazemos retirada. O pedido foi mudado para Retirada: confira e envie de novo.");render();return}
+  if(S.modo==="Entrega"&&!ENTREGA_OK){alert("Depois das "+entregaAte()+" só fazemos retirada. O pedido foi mudado para Retirada: confira e envie de novo.");render();return}
   if(S.modo==="Entrega"){
     if(!S.end.local){alert("Escolha o local de entrega.");return}
     if(!S.end.rua.trim()||!S.end.num.trim()){alert("Preencha rua e número.");return}
@@ -409,18 +469,20 @@ function finalizar(){
   var t=totais();
   var dados={chave:S.chave,nome:S.nome||S.nomeDig.trim(),modo:S.modo,pag:S.pag,troco:S.troco,talheres:S.talh,
     itens:S.cart.map(function(l){return l.quilo?{k:"quilo",marcados:l.marcados,obs:pesTxt(l)+(l.obs?" — "+l.obs:"")}:l.acai?{k:"acai",chave:l.chave,qtd:l.qtd,obs:l.obs,acai:l.acai}:{k:"item",chave:l.chave,qtd:l.qtd,obs:l.obs,marcados:l.marcados}})};
+  if(S.agenda){dados.agendar_data=S.agenda.data;dados.agendar_hora=S.agenda.hora}
   if(S.modo==="Entrega"){dados.end={rua:S.end.rua,num:S.end.num,comp:S.end.comp};if(S.end.local==="combinar")dados.combinar=true;else dados.local_id=Number(S.end.local)}
   S.enviando=true;render();
   post("pedido",{token:token(),dados:dados}).then(function(r){
     S.enviando=false;
     if(r&&r.ok){track("enviou",{numero:r.numero,modo:S.modo,pag:S.pag});if(!S.nome&&S.nomeDig){S.nome=S.nomeDig.trim();lsSet("pf_nome",S.nome)}S.chave=null;concluir(r.numero,t,r.pix);return}
     if(r&&r.motivo==="sessao_invalida"){delete TOK[S.slug];lsSet("pf_tok",JSON.stringify(TOK));S.loginPasso="tel";S.msg="Entre de novo com o seu telefone.";ir("login");return}
-    track("erro_pedido",{motivo:(r&&r.motivo)||"sem_resposta"});alert(msgErro(r&&r.motivo));render();
+    track("erro_pedido",{motivo:(r&&r.motivo)||"sem_resposta"});alert(msgErro(r&&r.motivo));if(r&&r.motivo==="agenda_indisponivel"){carregaAgenda();return}render();
   }).catch(function(){S.enviando=false;alert(msgErro());render()});
 }
 function concluir(num,t,pix){
-  S.ultimo={numero:num,total:t.total,pend:t.pend,modo:S.modo,combinar:combinar(),pix:pix||null};
+  S.ultimo={numero:num,total:t.total,pend:t.pend,modo:S.modo,combinar:combinar(),pix:pix||null,agenda:S.agenda};
   if(S.modo==="Entrega"&&S.end.local&&S.end.rua)salvaEndBanco();
+  if(S.agenda){S.agenda=null;aplicaDia(null)}
   S.cart=[];S.talh=0;salvar();ir("done");
 }
 /* ===== Login por código (uma vez) e troca de restaurante sem novo código ===== */
@@ -471,6 +533,9 @@ function entrar(){
 }
 function vDone(){
   var p=S.ultimo;
+  if(p.agenda)return '<header>Pedido agendado ✅</header><div class="pad"><h2>Agendado para '+esc(p.agenda.rotulo.toLowerCase())+' às '+esc(p.agenda.hora)+'</h2><p>Seu pedido está salvo. Ele vai para a cozinha pouco antes do horário. Você recebe uma cópia no WhatsApp e pode cancelar em “Pedidos” até ele ir para a cozinha.</p>'+
+  '<div class="box"><div class="linha tot" style="border:0;margin:0;padding:0"><span>Total</span><span>'+brl(p.total)+(p.pend?' + pesagem':'')+(p.combinar?' + frete':'')+'</span></div>'+(p.pend?'<div class="peq">O valor da comida por quilo sai na pesagem; avisamos no WhatsApp.</div>':'')+(p.combinar?'<div class="peq">O valor do frete combinamos com você no WhatsApp.</div>':'')+'</div>'+
+  vPix(p.pix)+'<button class="btn" onclick="ir(\'pedidos\')">Ver meus pedidos</button></div>';
   return '<header>Pedido enviado ✅</header><div class="pad"><h2>Pedido #'+p.numero+' recebido</h2><p>Já está no sistema e na impressora da cozinha. Você vai receber uma cópia no WhatsApp.</p>'+
   '<div class="box"><div class="linha tot" style="border:0;margin:0;padding:0"><span>Total</span><span>'+brl(p.total)+(p.pend?' + pesagem':'')+(p.combinar?' + frete':'')+'</span></div>'+(p.pend?'<div class="peq">O valor da comida por quilo sai na pesagem; avisamos no WhatsApp.</div>':'')+(p.combinar?'<div class="peq">O valor do frete combinamos com você no WhatsApp.</div>':'')+'</div>'+
   vPix(p.pix)+
@@ -517,7 +582,7 @@ function carregaMeus(){
   S.meusCarregando=true;
   post("meus-pedidos",{token:tk}).then(function(r){S.meusCarregando=false;S.meus=(r&&r.ok&&Array.isArray(r.lista))?r.lista:null;if(S.view==="pedidos")render()}).catch(function(){S.meusCarregando=false;S.meus=null;if(S.view==="pedidos")render()})}
 function quandoTxt(q){if(!q)return"";var d=new Date(q);if(isNaN(d))return"";function z(n){return(n<10?"0":"")+n}return z(d.getDate())+"/"+z(d.getMonth()+1)+"/"+d.getFullYear()+" às "+z(d.getHours())+":"+z(d.getMinutes())}
-var ST_TXT={RECEBIDO:"Recebido",EM_PREPARO:"Em preparo",ENTREGUE:"Entregue",CANCELADO:"Cancelado"};
+var ST_TXT={AGENDADO:"Agendado",RECEBIDO:"Recebido",EM_PREPARO:"Em preparo",ENTREGUE:"Entregue",CANCELADO:"Cancelado"};
 function mesmoDia(q){var d=new Date(q),n=new Date();return d.getFullYear()===n.getFullYear()&&d.getMonth()===n.getMonth()&&d.getDate()===n.getDate()}
 function vPedidos(){
   var h='<header>Meus pedidos<small>'+esc((REST[S.slug]||{}).curto||"")+'</small></header><div class="pad">';
@@ -528,7 +593,7 @@ function vPedidos(){
   S.meus.forEach(function(p){
     var st=p.status;if(st==="EM_PREPARO"&&!mesmoDia(p.quando))st="CONCLUIDO";
     var txt=st==="CONCLUIDO"?"Concluído":(ST_TXT[st]||st);
-    h+='<div class="box"><b>Pedido'+(p.numero?' #'+p.numero:'')+'</b> <span class="chip'+(st==="ENTREGUE"||st==="CONCLUIDO"?" ok":"")+'">'+esc(txt)+'</span><div class="peq">'+quandoTxt(p.quando)+'</div><div class="peq">'+esc(p.modo==="ENTREGA"?"Entrega":"Retirada")+(p.pagamento?' • '+esc(p.pagamento):'')+'</div>';
+    h+='<div class="box"><b>Pedido'+(p.numero?' #'+p.numero:'')+'</b> <span class="chip'+(st==="ENTREGUE"||st==="CONCLUIDO"?" ok":"")+'">'+esc(txt)+'</span><div class="peq">'+(st==="AGENDADO"?'📅 Para '+quandoTxt(p.agendado_para||p.quando):quandoTxt(p.quando))+'</div><div class="peq">'+esc(p.modo==="ENTREGA"?"Entrega":"Retirada")+(p.pagamento?' • '+esc(p.pagamento):'')+'</div>';
     (p.itens||[]).forEach(function(i){
       var pes=i.a_pesar===true||i.sem_valor===true;
       h+='<div class="linha"><span>'+(i.qtd||1)+'x '+esc(i.nome||"")+'</span><span>'+(pes?'a pesar':brl(Number(i.subtotal||0)))+'</span></div>';
@@ -537,6 +602,7 @@ function vPedidos(){
     if(p.modo==="ENTREGA"&&fc)h+='<div class="linha"><span>Taxa de entrega</span><span>a combinar</span></div>';
     else if(p.modo==="ENTREGA"&&Number(p.taxa)>0)h+='<div class="linha"><span>Taxa de entrega</span><span>'+brl(Number(p.taxa))+'</span></div>';
     h+='<div class="linha tot"><span>Total</span><span>'+brl(Number(p.total||0))+(p.a_pesar?' + pesagem':'')+(fc?' + frete':'')+'</span></div>'+
+    (st==="AGENDADO"?'<button class="btn sec" onclick="cancelaAg('+p.id+')">Cancelar este agendamento</button>':'')+
     (function(){var x=pixDoPedido(p);if(!x)return'';return'<div class="peq" style="margin-top:8px">'+(x.modo==="chave"?'Pagamento por Pix: o valor final ainda será confirmado. Copie a chave e pague depois de confirmado.':'Pagamento por Pix: '+brl(x.valor))+'</div><button class="btn sec" onclick="copiaPixPedido('+p.id+')">📋 '+(x.modo==="chave"?'Copiar chave Pix':'Copiar Pix')+'</button>'})()+'</div>';
   });
   return h+'</div>';
@@ -915,6 +981,7 @@ function render(){
     else if(v==="cart")h=vCart();
     else if(v==="checkout")h=S.cart.length?vCheckout():vCart();
     else if(v==="done")h=vDone();
+    else if(v==="agenda"&&temAgenda())h=vAgenda();
     else if(v==="pedidos")h=vPedidos();
     else if(v==="login")h=vLogin();
     else if(v==="admin"&&S.admin)h=vAdmin();
