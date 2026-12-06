@@ -76,7 +76,7 @@
 <nav id="nav"></nav>
 <script>
 /* ===== Configuração ===== */
-var VERSAO="2026-12-05.1";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-06.2";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var BASE="https://boldsquid-n8n.cloudfy.live/webhook/app-pedidos/";
 var REST={
   familiar:{nome:"Restaurante Familiar",curto:"Familiar",cor:"#7a1f3d",claro:"#f6e6eb",logo:"logo-familiar.png",desc:"Almoço: marmitas e comida por quilo",zap:"554699877721"},
@@ -857,7 +857,7 @@ function vAdClientes(){
     var h='<button class="btn sec" style="margin:0 0 10px;padding:8px;font-size:14px;width:auto;display:inline-block" onclick="adVoltaCl()">← Clientes</button><h3>'+(a.ed?'<input id="cln" maxlength="60" value="'+esc(c.nome==="Sem nome"?"":c.nome)+'" onkeydown="if(event.key===\'Enter\')adSalvaNome()" style="width:100%;padding:12px;font-size:16px;box-sizing:border-box"><div style="display:flex;gap:8px"><button class="btn" style="margin:8px 0" onclick="adSalvaNome()"'+(a.carregando?' disabled':'')+'>Salvar nome</button><button class="btn sec" style="margin:8px 0" onclick="adEditaNome(false)">Cancelar</button></div>':esc(c.nome)+' <span onclick="adEditaNome(true)" title="Editar nome" style="cursor:pointer;vertical-align:middle;margin-left:6px"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="var(--c)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></span>')+'</h3><div class="peq">'+esc(c.tel)+(c.conta?' · cliente de conta':'')+'</div>'+(c.endereco?'<div class="peq">'+esc(c.endereco)+'</div>':'')+'<h3>Últimos pedidos</h3>';
     if(!d.pedidos.length)return h+'<div class="peq">Nenhum pedido finalizado.</div>';
     return h+d.pedidos.map(function(p){return '<div style="background:#fff;border:1px solid #ddd;border-radius:10px;padding:10px;margin:8px 0"><div><b>#'+(p.numero||p.id)+'</b> · '+esc(p.data)+' '+esc(p.hora)+' · '+tagOrigem(p.origem)+'<span style="float:right"><b>'+brl(p.valor)+'</b></span></div><div class="peq">'+esc(p.itens||"")+'</div><div class="peq">'+esc(p.forma)+(p.pago?' · pago':'')+'</div></div>'}).join("")}
-  var h2='<input id="clb" type="search" placeholder="Buscar por nome ou telefone" value="'+esc(a.clBusca)+'" oninput="adBuscaCl(this.value)" style="width:100%;padding:12px;font-size:16px;margin-bottom:8px;box-sizing:border-box">';
+  var h2=vAdNovoCl()+'<input id="clb" type="search" placeholder="Buscar por nome ou telefone" value="'+esc(a.clBusca)+'" oninput="adBuscaCl(this.value)" style="width:100%;padding:12px;font-size:16px;margin-bottom:8px;box-sizing:border-box">';
   if(a.carregando&&!a.cl)return h2+'<div class="peq">Carregando…</div>';
   var l=a.cl||[];if(!l.length)return h2+'<div class="peq">Nenhum cliente encontrado.</div>';
   return h2+'<div class="peq">'+l.length+' cliente(s)'+(l.length>=100?' (mostrando 100; refine a busca)':'')+'</div>'+l.map(function(c){return '<div onclick="adCliente('+c.id+')" style="background:#fff;border:1px solid #ddd;border-radius:10px;padding:10px;margin:8px 0;cursor:pointer"><b>'+esc(c.nome)+'</b><div class="peq">'+esc(c.tel)+' · '+c.pedidos+' pedido(s)'+(c.ultimo?' · último '+esc(c.ultimo):'')+'</div></div>'}).join("")}
@@ -897,10 +897,33 @@ function vAdMenu(){
   cs.push(["relatorio","","📊","Relatórios","Tendência do período"]);
   cs.push(["config","","⚙️","Configurações","Robô e restaurante"]);
   return '<div style="display:flex;flex-wrap:wrap;gap:10px">'+cs.map(function(c){return '<div onclick="adCard(\''+c[0]+'\',\''+c[1]+'\')" style="flex:1 1 calc(50% - 10px);box-sizing:border-box;min-width:0;background:#fff;border:1px solid var(--cl);border-radius:12px;padding:14px;cursor:pointer;text-align:center"><div style="width:46px;height:46px;border-radius:50%;background:var(--cl);display:flex;align-items:center;justify-content:center;margin:0 auto 8px">'+icoSvg(c[2])+'</div><b style="color:var(--c)">'+c[3]+'</b><div class="peq">'+c[4]+'</div></div>'}).join("")+'</div>'}
+function adSairTodos(){
+  if(!S.ad.confSair){S.ad.confSair=true;render();return}
+  S.ad.confSair=false;S.ad.carregando=true;render();
+  post("gerencial-sair-todos",{token:token()}).then(function(r){S.ad.carregando=false;
+    if(r&&r.ok){track("admin_sair_todos",{qtd:r.sessoes});sair();alert("Pronto: você saiu de todos os aparelhos. Entre de novo com o código do WhatsApp.")}
+    else{S.ad.erro="Não consegui sair de todos os aparelhos. Tente de novo.";render()}}).catch(function(){S.ad.carregando=false;S.ad.erro="Não consegui falar com o servidor.";render()})}
+function vAdSair(){
+  if(S.ad.confSair)return '<div class="box" style="margin-top:14px"><b>Sair de todos os aparelhos?</b><div class="peq" style="margin:6px 0 10px">Você terá que entrar de novo, com o código do WhatsApp, em cada celular ou computador.</div><div style="display:flex;gap:8px"><button class="btn" style="flex:1" onclick="adSairTodos()">Sim, sair de todos</button><button class="btn sec" style="flex:1" onclick="S.ad.confSair=false;render()">Cancelar</button></div></div>';
+  return '<button class="btn sec" style="margin-top:14px;font-size:14px;padding:8px;width:auto;display:inline-block" onclick="adSairTodos()">Sair de todos os aparelhos</button>'}
+/* Novo cliente (telefone + nome) dentro da lista de Clientes */
+var CLN_ERR={telefone_invalido:"Telefone inválido. Use DDD + número, ex.: (46) 99999-0000.",nome_invalido:"Nome inválido (2 a 60 letras).",sem_permissao:"Sem permissão."};
+function adNovoCl(){S.ad.novo=!S.ad.novo;S.ad.novoErro="";render()}
+function adCriaCl(){var t=document.getElementById("nct"),n=document.getElementById("ncn");if(!t||!n)return;
+  S.ad.novoErro="";S.ad.carregando=true;render();
+  post("gerencial-cliente-criar",{token:token(),tel:t.value,nome:n.value}).then(function(r){S.ad.carregando=false;
+    if(r&&r.ok){S.ad.novo=false;track("admin_cliente_novo");S.ad.clBusca="";adClientes("");adCliente(r.id);return}
+    if(r&&r.erro==="ja_existe"){S.ad.novo=false;S.ad.erro="Esse telefone já é do cliente "+(r.nome||"")+". Abri o cadastro dele.";adCliente(r.id);return}
+    S.ad.novoErro=CLN_ERR[r&&r.erro]||"Não consegui criar o cliente.";render()}).catch(function(){S.ad.carregando=false;S.ad.novoErro="Não consegui falar com o servidor.";render()})}
+function vAdNovoCl(){
+  if(!S.ad.novo)return '<button class="btn sec" style="margin:0 0 8px;padding:8px;font-size:14px;width:auto;display:inline-block" onclick="adNovoCl()">+ Novo cliente</button>';
+  return '<div class="box" style="margin:0 0 10px"><b>Novo cliente</b>'+(S.ad.novoErro?'<div class="aviso" style="margin-top:6px">'+esc(S.ad.novoErro)+'</div>':'')+
+    '<input id="nct" inputmode="tel" placeholder="Telefone com DDD" style="width:100%;padding:12px;font-size:16px;margin-top:8px;box-sizing:border-box"><input id="ncn" maxlength="60" placeholder="Nome" style="width:100%;padding:12px;font-size:16px;margin-top:8px;box-sizing:border-box">'+
+    '<div style="display:flex;gap:8px;margin-top:8px"><button class="btn" style="flex:1" onclick="adCriaCl()">Salvar</button><button class="btn sec" style="flex:1" onclick="adNovoCl()">Cancelar</button></div></div>'}
 function vAdmin(){
   var a=S.ad,r=REST[S.slug]||{};
   var h='<header>Gerencial<small>'+esc(r.curto||"")+'</small></header><div class="pad"><div class="peq" style="text-align:right">versão '+VERSAO+'</div>';
-  if(a.tela==="menu")return h+vAdMenu()+'</div>';
+  if(a.tela==="menu")return h+vAdMenu()+vAdSair()+'</div>';
   h+='<button class="btn sec" style="margin:0 0 12px;padding:8px;font-size:15px;width:auto;display:inline-block" onclick="adTela(\'menu\')">← Menu</button>';
   if(a.erro&&(a.tela==="tempo"||a.tela==="pedidos"||a.tela==="clientes"||a.tela==="relatorio"))h+='<div class="aviso">'+esc(a.erro)+'</div>';
   if(a.tela==="tempo")return h+'<h2>Tempo real</h2>'+vAdTempo()+'</div>';
