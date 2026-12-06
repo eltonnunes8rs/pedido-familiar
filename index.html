@@ -76,7 +76,7 @@
 <nav id="nav"></nav>
 <script>
 /* ===== Configuração ===== */
-var VERSAO="2026-12-03.1";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-05.1";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var BASE="https://boldsquid-n8n.cloudfy.live/webhook/app-pedidos/";
 var REST={
   familiar:{nome:"Restaurante Familiar",curto:"Familiar",cor:"#7a1f3d",claro:"#f6e6eb",logo:"logo-familiar.png",desc:"Almoço: marmitas e comida por quilo",zap:"554699877721"},
@@ -721,7 +721,7 @@ var CFG_ERR={valor_invalido:"Valor inválido. Confira e tente de novo.",chave_in
 function adConfig(){
   S.ad.carregando=true;render();
   post("config-ler",{token:token()}).then(function(r){S.ad.carregando=false;
-    if(r&&r.ok){S.ad.cfg=r.itens||{};S.ad.cfgErro=""}
+    if(r&&r.ok){S.ad.cfg=r.itens||{};S.ad.hs=null;S.ad.hsSujo=false;S.ad.cfgErro=""}
     else S.ad.cfgErro=(r&&r.erro==="sem_permissao")?"Sem permissão.":"Não consegui abrir as configurações.";
     render()}).catch(function(){S.ad.carregando=false;S.ad.cfgErro="Não consegui falar com o servidor.";render()})}
 function adCfgSalva(k,v){
@@ -738,6 +738,25 @@ function adCfgOp(k,l,ops,dica){if(!adCfgTem(k))return"";var a=String(S.ad.cfg[k]
   return h+'</div></div>'}
 function adCfgIn(k,l,tipo,suf,dica){if(!adCfgTem(k))return"";var v=String(S.ad.cfg[k]);
   return '<div class="linha" style="align-items:center;padding:8px 0"><span style="flex:1;min-width:0"><b>'+l+'</b>'+(dica?'<div class="peq">'+dica+'</div>':'')+'</span><span style="flex:none;white-space:nowrap">'+(tipo==="time"?'<input type="time" value="'+esc(v)+'" onchange="adCfgSalva(\''+k+'\',this.value)" style="width:110px;padding:7px;font-size:15px">':(suf==="R$"?'R$ ':'')+'<input inputmode="decimal" value="'+esc(v.replace(".",suf==="R$"?",":"."))+'" onchange="adCfgSalva(\''+k+'\',this.value)" style="width:70px;padding:7px;font-size:15px">'+(suf&&suf!=="R$"?' '+suf:''))+'</span></div>'}
+/* Dias e horário de abertura: 7 linhas (seg a dom), cada uma com Aberto + abre/fecha. Salva a semana inteira de uma vez (chave horario_semana). */
+var DIAS_SEM=[[1,"Segunda"],[2,"Terça"],[3,"Quarta"],[4,"Quinta"],[5,"Sexta"],[6,"Sábado"],[0,"Domingo"]];
+function adSemanaLe(){var o={};String((S.ad.cfg&&S.ad.cfg.horario_semana)||"").split(";").forEach(function(x){var m=x.match(/^([0-6])=(F|(\d\d:\d\d)-(\d\d:\d\d))$/);if(m)o[m[1]]=m[2]==="F"?{a:false,ab:"07:00",fe:"14:00"}:{a:true,ab:m[3],fe:m[4]}});return o}
+function adSemanaEdit(d,campo,v){if(!S.ad.hs)S.ad.hs=adSemanaLe();var x=S.ad.hs[d]||(S.ad.hs[d]={a:true,ab:"07:00",fe:"14:00"});if(campo==="a")x.a=!!v;else x[campo]=v;S.ad.hsSujo=true;S.ad.cfgMsg="";S.ad.cfgErro="";render()}
+function adSemanaSalva(){var hs=S.ad.hs||adSemanaLe(),partes=[];
+  for(var i=0;i<DIAS_SEM.length;i++){var d=DIAS_SEM[i][0],x=hs[d];if(!x){S.ad.cfgErro="Faltou o horário de "+DIAS_SEM[i][1]+".";render();return}
+    if(x.a&&(!x.ab||!x.fe||x.ab>=x.fe)){S.ad.cfgErro=DIAS_SEM[i][1]+": a hora de abrir tem que ser antes da hora de fechar.";render();return}
+    partes.push(d+"="+(x.a?x.ab+"-"+x.fe:"F"))}
+  if(partes.every(function(p){return/=F$/.test(p)})){S.ad.cfgErro="Pelo menos um dia precisa estar aberto.";render();return}
+  S.ad.cfgMsg="";S.ad.cfgErro="";
+  post("config-salvar",{token:token(),chave:"horario_semana",valor:partes.join(";")}).then(function(r){
+    if(r&&r.ok){S.ad.cfg.horario_semana=partes.join(";");S.ad.hs=null;S.ad.hsSujo=false;S.ad.cfgMsg=r.mudou?"✅ Dias e horário salvos"+(r.grupo?". A equipe foi avisada no grupo.":"."):"Sem mudança.";if(r.mudou)track("admin_config",{chave:"horario_semana"})}
+    else S.ad.cfgErro=r&&r.erro==="abre_depois_de_fechar"?"A hora de abrir tem que ser antes da hora de fechar.":r&&r.erro==="tudo_fechado"?"Pelo menos um dia precisa estar aberto.":(CFG_ERR[r&&r.erro]||CFG_ERR.falha);
+    render()}).catch(function(){S.ad.cfgErro=CFG_ERR.falha;render()})}
+function vAdSemana(){if(!adCfgTem("horario_semana"))return"";var hs=S.ad.hs||adSemanaLe(),h='<div class="peq">Vale para o app e para o robô. Desligue o dia em que não abre.</div>';
+  DIAS_SEM.forEach(function(dn){var d=dn[0],x=hs[d]||{a:true,ab:"07:00",fe:"14:00"};
+    h+='<div class="linha" style="align-items:center;padding:8px 0;gap:8px"><button onclick="adSemanaEdit('+d+',\'a\','+(!x.a)+')" aria-pressed="'+x.a+'" style="flex:none;width:52px;height:30px;border-radius:15px;border:0;background:'+(x.a?"#0a7a3d":"#bbb")+';position:relative"><span style="position:absolute;top:3px;'+(x.a?"right":"left")+':3px;width:24px;height:24px;border-radius:50%;background:#fff"></span></button><b style="flex:1;min-width:0">'+dn[1]+'</b>'+
+      (x.a?'<span style="flex:none;white-space:nowrap"><input type="time" value="'+esc(x.ab)+'" onchange="adSemanaEdit('+d+',\'ab\',this.value)" style="width:96px;padding:6px;font-size:15px"> às <input type="time" value="'+esc(x.fe)+'" onchange="adSemanaEdit('+d+',\'fe\',this.value)" style="width:96px;padding:6px;font-size:15px"></span>':'<span class="peq" style="flex:none">Fechado</span>')+'</div>'});
+  return h+'<button class="btn" style="margin-top:8px'+(S.ad.hsSujo?'':';opacity:.6')+'" onclick="adSemanaSalva()">Salvar dias e horário</button>'}
 function vAdConfig(){
   var a=S.ad,h="";
   if(a.carregando||!a.cfg)return(a.cfgErro?'<div class="aviso">'+esc(a.cfgErro)+'</div>':'<p class="peq">Carregando…</p>');
@@ -751,8 +770,7 @@ function vAdConfig(){
     adCfgOp("dica_modo","Dica depois do pedido",[["TODOS","Todos"],["TESTE","Só teste"],["DESLIGADA","Desligada"]])+
     adCfgIn("dica_perguntas_min","Dica depois de quantas perguntas","num","")+
     adCfgSw("menu_botao_app","Botão do app no menu"));
-  h+=g("Horários",
-    adCfgIn("horario_abre","Abre às","time")+adCfgIn("horario_fecha","Fecha às","time")+adCfgIn("fixos_aviso_hora","Aviso dos fixos às","time"));
+  h+=g("Dias e horário de abertura",vAdSemana())+g("Horários",adCfgIn("fixos_aviso_hora","Aviso dos fixos às","time"));
   h+=g("Lembretes e pedidos",
     adCfgIn("lembrete_pedido_min","Lembrar o cliente com pedido aberto","num","min")+
     adCfgIn("lembrete_grupo_min","Avisar o grupo depois do lembrete","num","min")+
