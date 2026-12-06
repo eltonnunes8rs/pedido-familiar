@@ -76,7 +76,7 @@
 <nav id="nav"></nav>
 <script>
 /* ===== Configuração ===== */
-var VERSAO="2026-12-06.2";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-06.3";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var BASE="https://boldsquid-n8n.cloudfy.live/webhook/app-pedidos/";
 var REST={
   familiar:{nome:"Restaurante Familiar",curto:"Familiar",cor:"#7a1f3d",claro:"#f6e6eb",logo:"logo-familiar.png",desc:"Almoço: marmitas e comida por quilo",zap:"554699877721"},
@@ -708,9 +708,10 @@ function vAdCardapio(){
 /* ===== ADMIN: tela Configurações (dentro do Gerencial). O banco só aceita as chaves da lista permitida e avisa o grupo da equipe a cada mudança. ===== */
 function adPara(){if(S.ad.timer){clearInterval(S.ad.timer);S.ad.timer=null}}
 function adTela(t){S.ad.tela=t;S.ad.msg="";S.ad.erro="";S.ad.cfgMsg="";S.ad.cfgErro="";
-  if(t!=="tempo")adPara();
+  if(t!=="tempo"&&t!=="cozinha"&&t!=="entregas")adPara();
   if(t==="config")adConfig();
   else if(t==="tempo")adTempo();
+  else if(t==="cozinha"||t==="entregas")adCoz();
   else if(t==="pedidos")adPedidos(S.ad.pdData||hojeBR());
   else if(t==="clientes"){S.ad.cd=null;adClientes(S.ad.clBusca||"")}
   else if(t==="relatorio")adRelatorio(S.ad.relDias||30);
@@ -893,6 +894,8 @@ function vAdMenu(){
   cs.push(["cardapio","itens","💲","Itens e preços","Preço, nome e liga/desliga"]);
   cs.push(["tempo","","⏱️","Tempo real","O dia agora"]);
   cs.push(["pedidos","","🧾","Pedidos do dia","Lista por data"]);
+  cs.push(["cozinha","","👨‍🍳","Cozinha","Marcar pedido pronto"]);
+  cs.push(["entregas","","🛵","Entregas","Saiu, buscar e entregue"]);
   cs.push(["clientes","","👥","Clientes","Busca e histórico"]);
   cs.push(["relatorio","","📊","Relatórios","Tendência do período"]);
   cs.push(["config","","⚙️","Configurações","Robô e restaurante"]);
@@ -920,13 +923,56 @@ function vAdNovoCl(){
   return '<div class="box" style="margin:0 0 10px"><b>Novo cliente</b>'+(S.ad.novoErro?'<div class="aviso" style="margin-top:6px">'+esc(S.ad.novoErro)+'</div>':'')+
     '<input id="nct" inputmode="tel" placeholder="Telefone com DDD" style="width:100%;padding:12px;font-size:16px;margin-top:8px;box-sizing:border-box"><input id="ncn" maxlength="60" placeholder="Nome" style="width:100%;padding:12px;font-size:16px;margin-top:8px;box-sizing:border-box">'+
     '<div style="display:flex;gap:8px;margin-top:8px"><button class="btn" style="flex:1" onclick="adCriaCl()">Salvar</button><button class="btn sec" style="flex:1" onclick="adNovoCl()">Cancelar</button></div></div>'}
+/* ===== ADMIN: Cozinha e Entregas. Cozinha = pedidos novos (botão PRONTO). Entregas = prontos (SAIU / PODE VIR BUSCAR / ENTREGUE). O banco confere o admin e o restaurante; o aviso ao cliente só sai se estiver ligado. ===== */
+var COZ_ERR={ja_andou:"Esse pedido já mudou em outra tela. Atualizei a lista.",nao_achou:"Pedido não encontrado.",sem_permissao:"Sem permissão.",entregue_pelo_robo:"Esse pedido foi entregue pelo robô; não dá para voltar por aqui."};
+function adCoz(silente){
+  if(!silente){S.ad.carregando=true;S.ad.erro="";render()}
+  var meu=S.slug;
+  post("gerencial-cozinha",{token:token()}).then(function(r){S.ad.carregando=false;
+    if(S.slug!==meu||(S.ad.tela!=="cozinha"&&S.ad.tela!=="entregas"))return;
+    if(r&&r.ok){S.ad.coz=r;if(!silente)S.ad.erro=""}else if(!silente)S.ad.erro=(r&&r.erro==="sem_permissao")?"Sem permissão.":"Não consegui abrir a lista.";
+    render()}).catch(function(){S.ad.carregando=false;if(!silente)S.ad.erro="Não consegui falar com o servidor.";render()});
+  if(!S.ad.timer)S.ad.timer=setInterval(function(){if(S.view==="admin"&&(S.ad.tela==="cozinha"||S.ad.tela==="entregas"))adCoz(true);else adPara()},30000)}
+function adEtapa(id,acao){
+  if(S.ad.etapaOcupada)return;S.ad.etapaOcupada=true;S.ad.erro="";
+  post("gerencial-etapa",{token:token(),pedido:id,acao:acao}).then(function(r){S.ad.etapaOcupada=false;
+    if(r&&r.ok)track("admin_etapa",{acao:acao});else S.ad.erro=COZ_ERR[r&&r.erro]||"Não consegui mudar o pedido.";
+    adCoz(true)}).catch(function(){S.ad.etapaOcupada=false;S.ad.erro="Não consegui falar com o servidor.";render()})}
+function adAvisoEtapas(ligar){
+  post("gerencial-aviso-etapas",{token:token(),ligar:!!ligar}).then(function(r){
+    if(r&&r.ok){S.ad.coz.aviso_ativo=!!r.aviso_ativo;S.ad.msg=r.aviso_ativo?"Aviso ao cliente LIGADO: SAIU e PODE VIR BUSCAR mandam mensagem no WhatsApp.":"Aviso ao cliente desligado."}
+    else S.ad.erro="Não consegui mudar o aviso.";render()}).catch(function(){S.ad.erro="Não consegui falar com o servidor.";render()})}
+function vCozPed(p,tela){
+  var b=function(t,acao,cor,sec){return '<button class="btn'+(sec?' sec':'')+'" style="flex:1;padding:12px;font-size:16px;'+(cor?'background:'+cor+';color:#fff;':'')+'" onclick="adEtapa('+p.id+',\''+acao+'\')">'+t+'</button>'};
+  var ret=p.tipo==="RETIRADA",btn="";
+  if(p.etapa==="NOVO")btn=b("✅ PRONTO","PRONTO","#0a7a3d");
+  else if(p.etapa==="PRONTO")btn=b(ret?"📣 PODE VIR BUSCAR":"🛵 SAIU",ret?"BUSCAR":"SAIU","#0b5ed7")+b(ret?"RETIRADO":"ENTREGUE","ENTREGUE","",true)+b("↩","VOLTAR","",true);
+  else if(p.etapa==="SAIU"||p.etapa==="BUSCAR")btn=b(ret?"✅ RETIRADO":"✅ ENTREGUE","ENTREGUE","#0a7a3d")+b("↩ Voltar","VOLTAR","",true);
+  else btn=b("↩ Voltar","VOLTAR","",true);
+  var st=p.etapa==="SAIU"?" · 🛵 saiu":p.etapa==="BUSCAR"?" · 📣 chamado":p.etapa==="PRONTO"&&p.pronta?" · pronto "+esc(p.pronta):"";
+  return '<div style="background:#fff;border:1px solid #ddd;border-radius:10px;padding:10px;margin:8px 0"><div><b>#'+esc(String(p.numero||p.id))+'</b> · '+esc(p.hora)+' · <b>'+(ret?"RETIRADA":"ENTREGA")+'</b>'+st+'</div><div><b>'+esc(p.cliente)+'</b></div><div>'+esc(p.itens||"")+'</div>'+(p.endereco&&!ret?'<div class="peq">'+esc(p.endereco)+'</div>':'')+(p.obs?'<div class="peq">Obs: '+esc(p.obs)+'</div>':'')+'<div style="display:flex;gap:8px;margin-top:8px">'+btn+'</div></div>'}
+function vAdCoz(tela){
+  var c=S.ad.coz;if(!c)return S.ad.carregando?'<div class="peq">Carregando…</div>':'';
+  var h='';if(S.ad.msg)h+='<div class="aviso" style="background:#d1e7dd;color:#0f5132">'+esc(S.ad.msg)+'</div>';
+  var L=c.pedidos||[],novos=L.filter(function(p){return p.etapa==="NOVO"}),meio=L.filter(function(p){return p.etapa==="PRONTO"||p.etapa==="SAIU"||p.etapa==="BUSCAR"}),fim=L.filter(function(p){return p.etapa==="FIM"});
+  if(tela==="cozinha"){
+    h+='<div class="peq">'+novos.length+' pedido(s) para fazer · atualiza a cada 30 s</div>';
+    if(!novos.length)return h+'<div class="peq" style="margin-top:10px">Nenhum pedido novo agora.</div>';
+    return h+novos.map(function(p){return vCozPed(p,tela)}).join("")}
+  h+='<div class="linha" style="align-items:center;padding:8px 0"><span style="flex:1;min-width:0"><b>Avisar o cliente no WhatsApp</b><div class="peq">Manda mensagem quando tocar SAIU ou PODE VIR BUSCAR.</div></span><button onclick="adAvisoEtapas('+(c.aviso_ativo?"false":"true")+')" aria-pressed="'+!!c.aviso_ativo+'" style="flex:none;width:52px;height:30px;border-radius:15px;border:0;background:'+(c.aviso_ativo?"#0a7a3d":"#bbb")+';position:relative"><span style="position:absolute;top:3px;'+(c.aviso_ativo?"right":"left")+':3px;width:24px;height:24px;border-radius:50%;background:#fff"></span></button></div>';
+  h+='<div class="peq">'+meio.length+' pedido(s) prontos / em andamento · atualiza a cada 30 s</div>';
+  h+=meio.length?meio.map(function(p){return vCozPed(p,tela)}).join(""):'<div class="peq" style="margin-top:10px">Nenhum pedido pronto agora. Marque PRONTO na Cozinha.</div>';
+  if(fim.length)h+='<h3 style="margin-top:16px">Concluídos hoje ('+fim.length+')</h3>'+fim.map(function(p){return vCozPed(p,tela)}).join("");
+  return h}
 function vAdmin(){
   var a=S.ad,r=REST[S.slug]||{};
   var h='<header>Gerencial<small>'+esc(r.curto||"")+'</small></header><div class="pad"><div class="peq" style="text-align:right">versão '+VERSAO+'</div>';
   if(a.tela==="menu")return h+vAdMenu()+vAdSair()+'</div>';
   h+='<button class="btn sec" style="margin:0 0 12px;padding:8px;font-size:15px;width:auto;display:inline-block" onclick="adTela(\'menu\')">← Menu</button>';
-  if(a.erro&&(a.tela==="tempo"||a.tela==="pedidos"||a.tela==="clientes"||a.tela==="relatorio"))h+='<div class="aviso">'+esc(a.erro)+'</div>';
+  if(a.erro&&(a.tela==="cozinha"||a.tela==="entregas"||a.tela==="tempo"||a.tela==="pedidos"||a.tela==="clientes"||a.tela==="relatorio"))h+='<div class="aviso">'+esc(a.erro)+'</div>';
   if(a.tela==="tempo")return h+'<h2>Tempo real</h2>'+vAdTempo()+'</div>';
+  if(a.tela==="cozinha")return h+'<h2>Cozinha</h2>'+vAdCoz("cozinha")+'</div>';
+  if(a.tela==="entregas")return h+'<h2>Entregas</h2>'+vAdCoz("entregas")+'</div>';
   if(a.tela==="pedidos")return h+'<h2>Pedidos do dia</h2>'+vAdPedidos()+'</div>';
   if(a.tela==="clientes")return h+'<h2>Clientes</h2>'+vAdClientes()+'</div>';
   if(a.tela==="relatorio")return h+'<h2>Relatórios</h2>'+vAdRelatorio()+'</div>';
