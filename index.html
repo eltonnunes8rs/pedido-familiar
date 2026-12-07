@@ -76,7 +76,7 @@
 <nav id="nav"></nav>
 <script>
 /* ===== Configuração ===== */
-var VERSAO="2026-12-07.2";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-07.3";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var BASE="https://boldsquid-n8n.cloudfy.live/webhook/app-pedidos/";
 var REST={
   familiar:{nome:"Restaurante Familiar",curto:"Familiar",cor:"#7a1f3d",claro:"#f6e6eb",logo:"logo-familiar.png",desc:"Almoço: marmitas e comida por quilo",zap:"554699877721"},
@@ -554,7 +554,7 @@ function checaAdmin(){
   if(!tk||/[?&](exemplo|falha)/.test(location.search)){S.admin=false;return}
   post("admin-itens",{token:tk}).then(function(r){
     if(S.slug!==meu)return;
-    if(r&&r.ok&&r.categorias){S.admin=true;S.ad.cats=r.categorias;if(S.view==="home"||S.view==="admin")render()}else{S.admin=false;render()}
+    if(r&&r.ok&&r.categorias){S.admin=true;S.ad.cats=r.categorias;atBolinha();if(S.view==="home"||S.view==="admin")render()}else{S.admin=false;render()}
   }).catch(function(){S.admin=false})}
 function adSub(x){S.ad.sub=x;S.ad.msg="";S.ad.erro="";if(x==="cardapio"&&!S.ad.cardapio)adCarrega(hojeBR());if(x==="itens"&&!S.ad.cats)adItens();render()}
 function adItens(){
@@ -708,14 +708,15 @@ function vAdCardapio(){
 /* ===== ADMIN: tela Configurações (dentro do Gerencial). O banco só aceita as chaves da lista permitida e avisa o grupo da equipe a cada mudança. ===== */
 function adPara(){if(S.ad.timer){clearInterval(S.ad.timer);S.ad.timer=null}}
 function adTela(t){S.ad.tela=t;S.ad.msg="";S.ad.erro="";S.ad.cfgMsg="";S.ad.cfgErro="";
-  if(t!=="tempo"&&t!=="cozinha"&&t!=="entregas")adPara();
+  if(t!=="tempo"&&t!=="cozinha"&&t!=="entregas"&&t!=="atendimento")adPara();
   if(t==="config")adConfig();
   else if(t==="tempo")adTempo();
   else if(t==="cozinha"||t==="entregas")adCoz();
+  else if(t==="atendimento"){var a_=atS();a_.tel8="";a_.conv=null;a_.busca="";adAtend()}
   else if(t==="pedidos")adPedidos(S.ad.pdData||hojeBR());
   else if(t==="clientes"){S.ad.cd=null;adClientes(S.ad.clBusca||"")}
   else if(t==="relatorio")adRelatorio(S.ad.relDias||30);
-  else if(t==="menu")render();
+  else if(t==="menu"){render();atBolinha()}
   else{if(S.slug==="familiar"&&S.ad.sub==="cardapio"&&!S.ad.cardapio)adCarrega(hojeBR());else if(!S.ad.cats)adItens();render()}}
 function adCard(t,sub){if(sub)S.ad.sub=sub;adTela(t)}
 var CFG_ERR={valor_invalido:"Valor inválido. Confira e tente de novo.",chave_invalida:"Opção desconhecida.",sem_permissao:"Sem permissão.",falha:"Não consegui salvar. Tente de novo."};
@@ -886,7 +887,7 @@ function vAdRelatorio(){
   var it=r.itens_app||[];
   if(it.length)h+='<h3>Mais pedidos no app</h3>'+it.map(function(x){return '<div>'+esc(x.nome)+' <b>'+x.qtd+'</b></div>'}).join("");
   return h}
-var ICO={"🍳":'<path d="M6 13.8A4 4 0 0 1 7 6a5 5 0 0 1 10 0 4 4 0 0 1 1 7.8V20H6z"/><path d="M6 16.5h12"/>',"🚚":'<path d="M3 6h11v10H3z"/><path d="M14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',"📋":'<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4h6v2H9zM9 11h6M9 15h6"/>',"💲":'<path d="M3 12V4h8l9 9-8 8z"/><circle cx="7.5" cy="8.5" r="1"/>',"⏱️":'<path d="M3 12h4l3-7 4 14 3-7h4"/>',"🧾":'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',"👥":'<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c2.8 0 4.5 2 4.5 5"/>',"📊":'<path d="M4 4v16h16"/><path d="M8 15l4-5 3 3 5-7"/>',"⚙️":'<path d="M4 8h10M18 8h2M4 16h2M10 16h10"/><circle cx="16" cy="8" r="2"/><circle cx="8" cy="16" r="2"/>'};
+var ICO={"💬":'<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 11h7M8.5 14h4"/>',"🍳":'<path d="M6 13.8A4 4 0 0 1 7 6a5 5 0 0 1 10 0 4 4 0 0 1 1 7.8V20H6z"/><path d="M6 16.5h12"/>',"🚚":'<path d="M3 6h11v10H3z"/><path d="M14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',"📋":'<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4h6v2H9zM9 11h6M9 15h6"/>',"💲":'<path d="M3 12V4h8l9 9-8 8z"/><circle cx="7.5" cy="8.5" r="1"/>',"⏱️":'<path d="M3 12h4l3-7 4 14 3-7h4"/>',"🧾":'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',"👥":'<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c2.8 0 4.5 2 4.5 5"/>',"📊":'<path d="M4 4v16h16"/><path d="M8 15l4-5 3 3 5-7"/>',"⚙️":'<path d="M4 8h10M18 8h2M4 16h2M10 16h10"/><circle cx="16" cy="8" r="2"/><circle cx="8" cy="16" r="2"/>'};
 function icoSvg(k){return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="var(--c)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'+ICO[k]+'</svg>'}
 function vAdMenu(){
   var cs=[];
@@ -896,10 +897,11 @@ function vAdMenu(){
   cs.push(["pedidos","","🧾","Pedidos do dia","Lista por data"]);
   cs.push(["cozinha","","🍳","Cozinha","Marcar pedido pronto"]);
   cs.push(["entregas","","🚚","Entregas","Saiu, buscar e entregue"]);
+  cs.push(["atendimento","","💬","Atendimento","Conversas do WhatsApp"]);
   cs.push(["clientes","","👥","Clientes","Busca e histórico"]);
   cs.push(["relatorio","","📊","Relatórios","Tendência do período"]);
   cs.push(["config","","⚙️","Configurações","Robô e restaurante"]);
-  return '<div style="display:flex;flex-wrap:wrap;gap:10px">'+cs.map(function(c){return '<div onclick="adCard(\''+c[0]+'\',\''+c[1]+'\')" style="flex:1 1 calc(50% - 10px);box-sizing:border-box;min-width:0;background:#fff;border:1px solid var(--cl);border-radius:12px;padding:14px;cursor:pointer;text-align:center"><div style="width:46px;height:46px;border-radius:50%;background:var(--cl);display:flex;align-items:center;justify-content:center;margin:0 auto 8px">'+icoSvg(c[2])+'</div><b style="color:var(--c)">'+c[3]+'</b><div class="peq">'+c[4]+'</div></div>'}).join("")+'</div>'}
+  return '<div style="display:flex;flex-wrap:wrap;gap:10px">'+cs.map(function(c){return '<div onclick="adCard(\''+c[0]+'\',\''+c[1]+'\')" style="flex:1 1 calc(50% - 10px);box-sizing:border-box;min-width:0;background:#fff;border:1px solid var(--cl);border-radius:12px;padding:14px;cursor:pointer;text-align:center"><div style="width:46px;height:46px;border-radius:50%;background:var(--cl);display:flex;align-items:center;justify-content:center;margin:0 auto 8px;position:relative">'+icoSvg(c[2])+(c[0]==="atendimento"?atBadge():"")+'</div><b style="color:var(--c)">'+c[3]+'</b><div class="peq">'+c[4]+'</div></div>'}).join("")+'</div>'}
 function adSairTodos(){
   if(!S.ad.confSair){S.ad.confSair=true;render();return}
   S.ad.confSair=false;S.ad.carregando=true;render();
@@ -964,6 +966,100 @@ function vAdCoz(tela){
   h+=meio.length?meio.map(function(p){return vCozPed(p,tela)}).join(""):'<div class="peq" style="margin-top:10px">Nenhum pedido pronto agora. Marque PRONTO na Cozinha.</div>';
   if(fim.length)h+='<h3 style="margin-top:16px">Concluídos hoje ('+fim.length+')</h3>'+fim.map(function(p){return vCozPed(p,tela)}).join("");
   return h}
+/* ===== ADMIN: Atendimento — conversas do WhatsApp do restaurante dentro do app. O banco confere admin e restaurante; o envio sai pelo n8n (uazapi do restaurante certo). ===== */
+var AT_ERR={sem_permissao:"Sem permissão.",sem_conversa:"Não achei essa conversa.",texto_invalido:"Escreva a mensagem (até 1500 letras).",dados_invalidos:"Não deu para enviar essa mensagem.",enviando:"Já estou enviando essa mensagem. Aguarde um instante.",envio_falhou:"O WhatsApp não aceitou a mensagem. Confira antes de repetir."};
+var AT_MOT={pediu_atendente:["Pediu atendente","#b02a37","#fde8ea"],nao_entendeu:["Robô não entendeu","#b36b00","#fff3d6"],aguardando:["Aguardando resposta","#b36b00","#fff3d6"]};
+function atS(){return S.ad.at||(S.ad.at={l:null,busca:"",tel8:"",conv:null,rasc:{},env:null,enviando:"",msg:null,prec:null})}
+function atBadge(){var n=atS().prec;return n>0?'<span style="position:absolute;top:-4px;right:-6px;min-width:18px;height:18px;border-radius:9px;background:#b02a37;color:#fff;font-size:11px;font-weight:bold;line-height:18px;padding:0 4px;box-sizing:border-box">'+n+'</span>':""}
+function atBolinha(){var meu=S.slug;
+  post("gerencial-atendimentos",{token:token(),busca:""}).then(function(r){if(S.slug!==meu||!r||!r.ok)return;atS().prec=r.precisam;if(S.view==="admin"&&S.ad.tela==="menu")render()}).catch(function(){})}
+function adAtend(sil){var a=atS(),meu=S.slug;
+  if(a.tel8){adAtConv(a.tel8,sil);return}
+  if(!sil){S.ad.carregando=true;S.ad.erro="";render()}
+  post("gerencial-atendimentos",{token:token(),busca:a.busca}).then(function(r){S.ad.carregando=false;
+    if(S.slug!==meu||S.ad.tela!=="atendimento")return;
+    if(r&&r.ok){a.l=r;if(!a.busca)a.prec=r.precisam;if(!sil)S.ad.erro=""}else if(!sil)S.ad.erro=AT_ERR[r&&r.erro]||"Não consegui abrir as conversas.";
+    if(!atDigitando())render()}).catch(function(){S.ad.carregando=false;if(!sil)S.ad.erro="Não consegui falar com o servidor.";render()});
+  if(!S.ad.timer)S.ad.timer=setInterval(function(){if(S.view==="admin"&&S.ad.tela==="atendimento")adAtend(true);else adPara()},30000)}
+function atDigitando(){var e=document.activeElement;return !!(e&&(e.id==="atbusca"||e.id==="atresp"))}
+function adAtConv(t8,sil){var a=atS(),meu=S.slug;a.tel8=t8;
+  if(!sil){S.ad.carregando=true;S.ad.erro="";render()}
+  post("gerencial-conversa",{token:token(),tel8:t8}).then(function(r){S.ad.carregando=false;
+    if(S.slug!==meu||S.ad.tela!=="atendimento"||a.tel8!==t8)return;
+    if(r&&r.ok){var perto=(document.documentElement.scrollHeight-window.innerHeight-window.scrollY)<160,primeira=!a.conv||a.conv.tel8!==t8;
+      var mudou=!a.conv||a.conv.msgs.length!==r.msgs.length||primeira;a.conv=r;
+      if(mudou&&!atDigitando()){render();if(primeira||perto)setTimeout(function(){window.scrollTo(0,document.body.scrollHeight)},60)}}
+    else if(!sil){S.ad.erro=AT_ERR[r&&r.erro]||"Não consegui abrir a conversa.";render()}}).catch(function(){S.ad.carregando=false;if(!sil){S.ad.erro="Não consegui falar com o servidor.";render()}});
+  if(!S.ad.timer)S.ad.timer=setInterval(function(){if(S.view==="admin"&&S.ad.tela==="atendimento")adAtend(true);else adPara()},30000)}
+function adAtAbre(t8){var a=atS();a.conv=null;a.msg=null;S.ad.erro="";adAtConv(t8);window.scrollTo(0,0)}
+function adAtFecha(){var a=atS();a.tel8="";a.conv=null;a.msg=null;S.ad.erro="";render();window.scrollTo(0,0);adAtend()}
+function adAtBusca(){var e=document.getElementById("atbusca"),a=atS();a.busca=e?e.value.trim():"";adAtend()}
+function adAtRasc(v){var a=atS();a.rasc[a.tel8]=v}
+function adAtEnvia(){
+  var a=atS(),t8=a.tel8,e=document.getElementById("atresp"),txt=String(e?e.value:"").trim();
+  if(a.enviando)return;a.msg=null;
+  if(!txt){a.msg={erro:true,m:"Escreva a mensagem."};render();return}
+  a.rasc[t8]=txt;
+  if(!a.env||a.env.t8!==t8||a.env.txt!==txt)a.env={t8:t8,txt:txt,id:Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,10)};
+  a.enviando=t8;render();
+  function falha(m){a.enviando="";a.msg={erro:true,m:m};render()}
+  post("gerencial-responder",{token:token(),tel8:t8,texto:txt,envio_id:a.env.id}).then(function(r){
+    if(!r||!r.ok){falha(AT_ERR[r&&r.erro]||AT_ERR.envio_falhou);return}
+    a.enviando="";a.env=null;delete a.rasc[t8];a.l=null;
+    a.msg={erro:false,m:r.ja?"Essa mensagem já tinha sido enviada.":"Enviada."};track("admin_atend_resposta",{});
+    if(S.ad.tela==="atendimento"&&a.tel8===t8){a.conv=null;render();adAtConv(t8,true)}else render()
+  }).catch(function(){falha("Não consegui falar com o servidor. Confira antes de repetir: a mensagem pode ter saído.")})}
+function adAtVerCli(id){S.ad.cd=null;S.ad.tela="clientes";adPara();adClientes("");adCliente(id)}
+function atPill(m){var x=AT_MOT[m];return x?'<span style="display:inline-block;font-size:12px;font-weight:bold;color:'+x[1]+';background:'+x[2]+';border-radius:10px;padding:2px 8px">'+x[0]+'</span>':""}
+function atZap(c){var d=String(c.tel||"").replace(/\D/g,"");return d?'<a class="btn" style="display:block;text-align:center;text-decoration:none" href="https://wa.me/'+d+'">Abrir no WhatsApp</a>':""}
+function vAdAtend(h){
+  var a=atS();
+  if(a.tel8)return vAtConv(h);
+  h+='<h2>Atendimento</h2>';if(S.ad.erro)h+='<div class="aviso">'+esc(S.ad.erro)+'</div>';
+  h+='<div style="display:flex;gap:6px"><input id="atbusca" placeholder="Nome ou telefone" value="'+esc(a.busca||"")+'" onkeydown="if(event.key===\'Enter\')adAtBusca()" style="flex:1;padding:10px;font-size:16px;box-sizing:border-box"><button class="btn" style="width:auto;margin:0;padding:10px 16px;font-size:15px" onclick="adAtBusca()">Buscar</button></div>';
+  var r=a.l;
+  if(!r)return h+'<p class="peq">'+(S.ad.carregando?"Carregando…":"Sem dados.")+'</p></div>';
+  var L=r.conversas||[];
+  h+='<div class="peq" style="margin:8px 0">Últimos 3 dias · atualiza sozinho a cada 30 s</div>';
+  if(r.precisam)h+='<div class="box" style="background:#fff8e6"><b>'+r.precisam+(r.precisam===1?" conversa precisa":" conversas precisam")+' de resposta</b><div class="peq">Elas aparecem primeiro, com a etiqueta.</div></div>';
+  L.forEach(function(c){
+    var pre=c.dir==="EQUIPE"?"Você: ":(c.dir==="BOT"?"Robô: ":""),precisa=c.precisa==="true";
+    h+='<div class="box" style="margin:8px 0;padding:10px;cursor:pointer;'+(precisa?"border-left:4px solid #b02a37;":"")+'" onclick="adAtAbre(\''+esc(c.tel8)+'\')">'
+     +'<div class="linha" style="padding:0"><b>'+esc(c.nome||telFmt(c.tel))+'</b><span class="peq">'+esc(c.quando)+'</span></div>'
+     +(c.nome?'<div class="peq">'+esc(telFmt(c.tel))+'</div>':'')
+     +'<div style="margin-top:4px;font-size:14px;color:#444;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'+(c.midia?";font-style:italic":"")+'">'+esc(pre)+esc(c.resumo)+'</div>'
+     +(precisa?'<div style="margin-top:6px">'+atPill(c.motivo)+(c.sem_resp>1?' <span class="peq">'+c.sem_resp+' mensagens sem resposta</span>':'')+'</div>':'')
+     +'</div>'});
+  if(!L.length)h+='<p class="peq">Nenhuma conversa encontrada.</p>';
+  return h+'</div>'}
+function vAtConv(h){
+  var a=atS(),c=a.conv;
+  h+='<button class="btn sec" style="margin:0 0 10px;padding:8px;font-size:14px;width:auto;display:inline-block" onclick="adAtFecha()">← Atendimento</button>';
+  if(S.ad.erro)h+='<div class="aviso">'+esc(S.ad.erro)+'</div>';
+  if(!c)return h+'<p class="peq">'+(S.ad.carregando?"Carregando…":"Sem dados.")+'</p></div>';
+  h+='<h2 style="margin-bottom:2px">'+esc(c.nome||telFmt(c.tel))+'</h2><div class="peq">'+esc(telFmt(c.tel))+'</div>';
+  if(c.humano)h+='<div style="margin:6px 0"><span class="chip" style="cursor:default">robô pausado: equipe atendendo</span></div>';
+  h+='<div style="margin:8px 0">'+atZap(c)+(c.cliente_id?'<button class="btn sec" style="margin-top:0" onclick="adAtVerCli('+Number(c.cliente_id)+')">Ver cliente</button>':'')+'</div>';
+  h+='<div class="peq" style="margin:6px 0">Para responder, escreva no fim da conversa. Foto, arquivo e áudio aparecem só como aviso: para ver, toque em "Abrir no WhatsApp".</div>';
+  var dia="";
+  (c.msgs||[]).forEach(function(m){
+    if(m.dia!==dia){dia=m.dia;h+='<div style="text-align:center;margin:12px 0 6px"><span class="peq" style="background:#eee;border-radius:10px;padding:2px 10px">'+esc(dia)+'</span></div>'}
+    var cli=m.dir==="CLIENTE",bot=m.dir==="BOT",bg=cli?"#fff":(bot?"#eef1f6":"#d9f2e3"),al=cli?"flex-start":"flex-end";
+    var txt=esc(m.texto).replace(/\*([^*\n]+)\*/g,"<b>$1</b>").replace(/\n/g,"<br>");
+    h+='<div style="display:flex;justify-content:'+al+';margin:4px 0"><div style="max-width:86%;background:'+bg+';border:1px solid #ddd;border-radius:12px;padding:7px 10px;font-size:14px;word-break:break-word">'
+     +(bot?'<div style="font-size:11px;font-weight:bold;color:#5a6b86;margin-bottom:2px">Robô</div>':(cli?"":'<div style="font-size:11px;font-weight:bold;color:#0a7a3d;margin-bottom:2px">Você</div>'))
+     +'<div'+(m.midia?' style="font-style:italic;color:#555"':'')+'>'+txt+'</div>'
+     +'<div style="font-size:11px;color:#888;text-align:right;margin-top:2px">'+esc(m.hora)+'</div></div></div>'});
+  if(!(c.msgs||[]).length)h+='<p class="peq">Sem mensagens nos registros.</p>';
+  var env=a.enviando===c.tel8;
+  h+='<div class="box" style="margin-top:14px"><b>Responder</b>';
+  if(a.msg)h+='<div class="peq" style="font-weight:bold;margin:6px 0;color:'+(a.msg.erro?"#b02a37":"#0a7a3d")+'">'+esc(a.msg.m)+'</div>';
+  h+='<textarea id="atresp" maxlength="1500" placeholder="Escreva a mensagem para o cliente" oninput="adAtRasc(this.value)" style="width:100%;height:90px;font-size:16px;padding:8px;box-sizing:border-box"'+(env?' disabled':'')+'>'+esc((a.rasc||{})[c.tel8]||"")+'</textarea>'
+   +'<button class="btn" onclick="adAtEnvia()"'+(env?' disabled':'')+'>'+(env?"Enviando…":"Enviar pelo WhatsApp")+'</button>'
+   +'<div class="peq">Sai pelo número do '+esc((REST[S.slug]||{}).curto||"restaurante")+'. Enquanto você atende, o robô fica quieto para esse cliente.</div></div>';
+  if((c.pedidos||[]).length){
+    h+='<h3 style="margin-top:16px">Últimos pedidos</h3>'+c.pedidos.map(function(p){return '<div style="background:#fff;border:1px solid #ddd;border-radius:10px;padding:10px;margin:8px 0"><div><b>#'+esc(String(p.numero||p.id))+'</b> · '+esc(p.quando)+' · '+(p.tipo==="ENTREGA"?"ENTREGA":"RETIRADA")+'<span style="float:right"><b>'+brl(p.valor)+'</b></span></div><div class="peq">'+esc(p.itens||"")+'</div></div>'}).join("")}
+  return h+'</div>'}
 function vAdmin(){
   var a=S.ad,r=REST[S.slug]||{};
   var h='<header>Gerencial<small>'+esc(r.curto||"")+'</small></header><div class="pad"><div class="peq" style="text-align:right">versão '+VERSAO+'</div>';
@@ -973,6 +1069,7 @@ function vAdmin(){
   if(a.tela==="tempo")return h+'<h2>Tempo real</h2>'+vAdTempo()+'</div>';
   if(a.tela==="cozinha")return h+'<h2>Cozinha</h2>'+vAdCoz("cozinha")+'</div>';
   if(a.tela==="entregas")return h+'<h2>Entregas</h2>'+vAdCoz("entregas")+'</div>';
+  if(a.tela==="atendimento")return vAdAtend(h);
   if(a.tela==="pedidos")return h+'<h2>Pedidos do dia</h2>'+vAdPedidos()+'</div>';
   if(a.tela==="clientes")return h+'<h2>Clientes</h2>'+vAdClientes()+'</div>';
   if(a.tela==="relatorio")return h+'<h2>Relatórios</h2>'+vAdRelatorio()+'</div>';
