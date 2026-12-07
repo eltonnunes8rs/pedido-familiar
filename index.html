@@ -76,7 +76,7 @@
 <nav id="nav"></nav>
 <script>
 /* ===== Configuração ===== */
-var VERSAO="2026-12-07.3";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-07.4";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var BASE="https://boldsquid-n8n.cloudfy.live/webhook/app-pedidos/";
 var REST={
   familiar:{nome:"Restaurante Familiar",curto:"Familiar",cor:"#7a1f3d",claro:"#f6e6eb",logo:"logo-familiar.png",desc:"Almoço: marmitas e comida por quilo",zap:"554699877721"},
@@ -802,10 +802,11 @@ function vAdTempo(){
   var o=t.por_origem||{},pg=t.pagamento||{},ph=t.por_hora||{};
   function cx(rot,val){return '<div style="flex:1 1 45%;background:#fff;border:1px solid #ddd;border-radius:10px;padding:10px;text-align:center"><div style="font-size:22px;font-weight:700">'+val+'</div><div class="peq">'+rot+'</div></div>'}
   var h='<div class="peq">Atualiza sozinho a cada 30 segundos.</div><div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0">'+
-    cx("Pedidos de hoje",t.total)+cx("Vendido hoje",brl(t.valor_total))+
+    cx("Pedidos de hoje",t.total)+cx("Vendido hoje",brl(t.valor_total)+(t.a_pesar>0?'<small style="font-size:13px"> + pesagem</small>':''))+
     cx("Pelo app",o.app||0)+cx("Vendido pelo app",brl(t.valor_app))+
     cx("Pelo WhatsApp (cliente)",o.whatsapp||0)+cx("Pela equipe",o.equipe||0)+(S.slug==="familiar"?cx("Fixos",o.fixo||0):"")+cx("Cancelados",t.cancelados)+
     cx("Entrega",t.entrega)+cx("Retirada",t.retirada)+'</div>';
+  if(t.a_pesar>0)h+='<div class="aviso" style="background:#e8f1ff;color:#0b4ea2">⚖️ '+t.a_pesar+(t.a_pesar===1?' pedido tem':' pedidos têm')+' comida por quilo ainda a pesar. O valor vendido ainda não inclui o quilo.</div>';
   h+='<div class="peq">Sem imprimir: <b style="color:'+(t.sem_imprimir>0?'#b00020':'#0f5132')+'">'+t.sem_imprimir+'</b></div>';
   var fp=Object.keys(pg);if(fp.length)h+='<h3>Formas de pagamento</h3><div>'+fp.map(function(k){return esc(k)+': <b>'+pg[k]+'</b>'}).join(" · ")+'</div>';
   var hs=Object.keys(ph).map(Number).sort(function(a,b){return a-b}),mx=1;hs.forEach(function(k){if(ph[k]>mx)mx=ph[k]});
@@ -827,8 +828,9 @@ function vAdPedidos(){
   var l=(a.pd||[]).filter(function(p){return a.pdFiltro==="todos"||p.origem===a.pdFiltro});
   if(!l.length)return h+'<div class="peq">Nenhum pedido neste filtro.</div>';
   var tot=0;l.forEach(function(p){tot+=Number(p.valor)||0});
-  h+='<div class="peq">'+l.length+' pedido(s) · '+brl(tot)+'</div>';
-  return h+l.map(function(p){return '<div style="background:#fff;border:1px solid #ddd;border-radius:10px;padding:10px;margin:8px 0"><div><b>#'+(p.numero||p.id)+'</b> · '+esc(p.hora)+' · '+tagOrigem(p.origem)+'<span style="float:right"><b>'+brl(p.valor)+'</b></span></div><div>'+esc(p.cliente)+(p.tel?' · '+esc(p.tel):'')+'</div><div class="peq">'+esc(p.itens||"")+'</div><div class="peq">'+esc(p.tipo)+' · '+esc(p.forma)+(p.pago?' · pago':'')+'</div></div>'}).join("")}
+  var np=l.filter(function(p){return p.a_pesar}).length;
+  h+='<div class="peq">'+l.length+' pedido(s) · '+brl(tot)+(np?' + pesagem de '+np:'')+'</div>';
+  return h+l.map(function(p){return '<div style="background:#fff;border:1px solid #ddd;border-radius:10px;padding:10px;margin:8px 0"><div><b>#'+(p.numero||p.id)+'</b> · '+esc(p.hora)+' · '+tagOrigem(p.origem)+'<span style="float:right"><b>'+brl(p.valor)+(p.a_pesar?' + pesagem':'')+'</b></span></div><div>'+esc(p.cliente)+(p.tel?' · '+esc(p.tel):'')+'</div><div class="peq">'+esc(p.itens||"")+'</div><div class="peq">'+esc(p.tipo)+' · '+esc(p.forma)+(p.pago?' · pago':'')+'</div></div>'}).join("")}
 /* ===== ADMIN: Clientes e Relatórios (só leitura) ===== */
 var clT=null;
 function adClientes(b){
@@ -944,6 +946,12 @@ function adAvisoEtapas(ligar){
   post("gerencial-aviso-etapas",{token:token(),ligar:!!ligar}).then(function(r){
     if(r&&r.ok){S.ad.coz.aviso_ativo=!!r.aviso_ativo;S.ad.msg=r.aviso_ativo?"Aviso ao cliente LIGADO: SAIU e PODE VIR BUSCAR mandam mensagem no WhatsApp.":"Aviso ao cliente desligado."}
     else S.ad.erro="Não consegui mudar o aviso.";render()}).catch(function(){S.ad.erro="Não consegui falar com o servidor.";render()})}
+function vPagCoz(p){
+  if(p.valor==null)return'';
+  var v=Number(p.valor)>0?brl(Number(p.valor)):"";
+  if(p.a_pesar)v=v?v+" + pesagem":"valor da pesagem";
+  var t=p.pago?"✅ JÁ PAGO":p.forma==="DINHEIRO"?"💵 Receber "+(v||"(valor não informado)")+" em dinheiro":p.forma==="CARTAO"?"💳 Cobrar "+(v||"(valor não informado)")+" no cartão":p.forma==="PIX"?"Pix "+v+" · conferir se pagou":"Pagamento não informado"+(v?" · "+v:"");
+  return '<div style="margin:4px 0;font-weight:700;color:'+(p.pago?'#0a6b33':p.a_pesar?'#0b4ea2':'#8a4b00')+'">'+esc(t)+'</div>'}
 function vCozPed(p,tela){
   var b=function(t,acao,cor,sec){return '<button class="btn'+(sec?' sec':'')+'" style="flex:1;padding:12px;font-size:16px;'+(cor?'background:'+cor+';color:#fff;':'')+'" onclick="adEtapa('+p.id+',\''+acao+'\')">'+t+'</button>'};
   var ret=p.tipo==="RETIRADA",btn="";
@@ -952,7 +960,7 @@ function vCozPed(p,tela){
   else if(p.etapa==="SAIU"||p.etapa==="BUSCAR")btn=b(ret?"✅ RETIRADO":"✅ ENTREGUE","ENTREGUE","#0a7a3d")+b("↩ Voltar","VOLTAR","",true);
   else btn=b("↩ Voltar","VOLTAR","",true);
   var st=p.etapa==="SAIU"?" · 🛵 saiu":p.etapa==="BUSCAR"?" · 📣 chamado":p.etapa==="PRONTO"&&p.pronta?" · pronto "+esc(p.pronta):"";
-  return '<div style="background:#fff;border:1px solid #ddd;border-radius:10px;padding:10px;margin:8px 0"><div><b>#'+esc(String(p.numero||p.id))+'</b> · '+esc(p.hora)+' · <b>'+(ret?"RETIRADA":"ENTREGA")+'</b>'+st+'</div><div><b>'+esc(p.cliente)+'</b></div><div>'+esc(p.itens||"")+'</div>'+(p.endereco&&!ret?'<div class="peq">'+esc(p.endereco)+'</div>':'')+(p.obs?'<div class="peq">Obs: '+esc(p.obs)+'</div>':'')+'<div style="display:flex;gap:8px;margin-top:8px">'+btn+'</div></div>'}
+  return '<div style="background:#fff;border:1px solid #ddd;border-radius:10px;padding:10px;margin:8px 0"><div><b>#'+esc(String(p.numero||p.id))+'</b> · '+esc(p.hora)+' · <b>'+(ret?"RETIRADA":"ENTREGA")+'</b>'+st+'</div><div><b>'+esc(p.cliente)+'</b></div><div>'+esc(p.itens||"")+'</div>'+vPagCoz(p)+(p.endereco&&!ret?'<div class="peq">'+esc(p.endereco)+'</div>':'')+(p.obs?'<div class="peq">Obs: '+esc(p.obs)+'</div>':'')+'<div style="display:flex;gap:8px;margin-top:8px">'+btn+'</div></div>'}
 function vAdCoz(tela){
   var c=S.ad.coz;if(!c)return S.ad.carregando?'<div class="peq">Carregando…</div>':'';
   var h='';if(S.ad.msg)h+='<div class="aviso" style="background:#d1e7dd;color:#0f5132">'+esc(S.ad.msg)+'</div>';
