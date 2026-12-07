@@ -76,7 +76,7 @@
 <nav id="nav"></nav>
 <script>
 /* ===== Configuração ===== */
-var VERSAO="2026-12-06.3";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-07.2";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var BASE="https://boldsquid-n8n.cloudfy.live/webhook/app-pedidos/";
 var REST={
   familiar:{nome:"Restaurante Familiar",curto:"Familiar",cor:"#7a1f3d",claro:"#f6e6eb",logo:"logo-familiar.png",desc:"Almoço: marmitas e comida por quilo",zap:"554699877721"},
@@ -886,7 +886,7 @@ function vAdRelatorio(){
   var it=r.itens_app||[];
   if(it.length)h+='<h3>Mais pedidos no app</h3>'+it.map(function(x){return '<div>'+esc(x.nome)+' <b>'+x.qtd+'</b></div>'}).join("");
   return h}
-var ICO={"📋":'<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4h6v2H9zM9 11h6M9 15h6"/>',"💲":'<path d="M3 12V4h8l9 9-8 8z"/><circle cx="7.5" cy="8.5" r="1"/>',"⏱️":'<path d="M3 12h4l3-7 4 14 3-7h4"/>',"🧾":'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',"👥":'<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c2.8 0 4.5 2 4.5 5"/>',"📊":'<path d="M4 4v16h16"/><path d="M8 15l4-5 3 3 5-7"/>',"⚙️":'<path d="M4 8h10M18 8h2M4 16h2M10 16h10"/><circle cx="16" cy="8" r="2"/><circle cx="8" cy="16" r="2"/>'};
+var ICO={"🍳":'<path d="M6 13.8A4 4 0 0 1 7 6a5 5 0 0 1 10 0 4 4 0 0 1 1 7.8V20H6z"/><path d="M6 16.5h12"/>',"🚚":'<path d="M3 6h11v10H3z"/><path d="M14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',"📋":'<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4h6v2H9zM9 11h6M9 15h6"/>',"💲":'<path d="M3 12V4h8l9 9-8 8z"/><circle cx="7.5" cy="8.5" r="1"/>',"⏱️":'<path d="M3 12h4l3-7 4 14 3-7h4"/>',"🧾":'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',"👥":'<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c2.8 0 4.5 2 4.5 5"/>',"📊":'<path d="M4 4v16h16"/><path d="M8 15l4-5 3 3 5-7"/>',"⚙️":'<path d="M4 8h10M18 8h2M4 16h2M10 16h10"/><circle cx="16" cy="8" r="2"/><circle cx="8" cy="16" r="2"/>'};
 function icoSvg(k){return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="var(--c)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'+ICO[k]+'</svg>'}
 function vAdMenu(){
   var cs=[];
@@ -894,8 +894,8 @@ function vAdMenu(){
   cs.push(["cardapio","itens","💲","Itens e preços","Preço, nome e liga/desliga"]);
   cs.push(["tempo","","⏱️","Tempo real","O dia agora"]);
   cs.push(["pedidos","","🧾","Pedidos do dia","Lista por data"]);
-  cs.push(["cozinha","","👨‍🍳","Cozinha","Marcar pedido pronto"]);
-  cs.push(["entregas","","🛵","Entregas","Saiu, buscar e entregue"]);
+  cs.push(["cozinha","","🍳","Cozinha","Marcar pedido pronto"]);
+  cs.push(["entregas","","🚚","Entregas","Saiu, buscar e entregue"]);
   cs.push(["clientes","","👥","Clientes","Busca e histórico"]);
   cs.push(["relatorio","","📊","Relatórios","Tendência do período"]);
   cs.push(["config","","⚙️","Configurações","Robô e restaurante"]);
