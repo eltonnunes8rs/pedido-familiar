@@ -76,7 +76,7 @@
 <nav id="nav"></nav>
 <script>
 /* ===== Configuração ===== */
-var VERSAO="2026-12-07.3";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-07.4";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var BASE="https://boldsquid-n8n.cloudfy.live/webhook/app-pedidos/";
 var REST={
   familiar:{nome:"Restaurante Familiar",curto:"Familiar",cor:"#7a1f3d",claro:"#f6e6eb",logo:"logo-familiar.png",desc:"Almoço: marmitas e comida por quilo",zap:"554699877721"},
@@ -1010,6 +1010,24 @@ function adAtEnvia(){
     if(S.ad.tela==="atendimento"&&a.tel8===t8){a.conv=null;render();adAtConv(t8,true)}else render()
   }).catch(function(){falha("Não consegui falar com o servidor. Confira antes de repetir: a mensagem pode ter saído.")})}
 function adAtVerCli(id){S.ad.cd=null;S.ad.tela="clientes";adPara();adClientes("");adCliente(id)}
+/* 👍 Encerrar: a última palavra passa a ser do restaurante; o cliente recebe o joinha na mensagem dele */
+function atJoBt(t8,ts,rotulo,grande){var a=atS(),indo=a.joinha===t8;
+  return '<button class="btn sec" style="margin:0;'+(grande?"":"width:auto;flex:none;padding:8px 14px;font-size:14px")+'" onclick="event.stopPropagation();adAtEncerra(\''+esc(t8)+'\','+(Number(ts)||0)+')"'+(a.joinha?" disabled":"")+'>'+(indo?"Encerrando…":rotulo)+'</button>'}
+function adAtEncerra(t8,ts){var a=atS();
+  if(a.joinha)return;a.joinha=t8;a.msg=null;render();
+  function fim(m,erro){a.joinha="";a.msg={erro:erro,m:m};render();adAtend(true)}
+  post("gerencial-encerrar",{token:token(),tel8:t8,ts:ts}).then(function(r){
+    if(!r||!r.ok){fim(AT_ERR[r&&r.erro]||"Não consegui encerrar.",true);return}
+    if(a.l)(a.l.conversas||[]).forEach(function(x){if(x.tel8===t8&&x.precisa==="true"){x.precisa="false";x.motivo=null;a.l.precisam=Math.max(0,a.l.precisam-1);a.prec=a.l.precisam}});
+    if(a.conv&&a.conv.tel8===t8)a.conv.encerrado_ate=Number(ts)+1;
+    track("admin_atend_encerra",{});
+    fim(r.joinha===true?"Encerrada. O cliente recebeu o 👍.":"Encerrada (sem o 👍 no WhatsApp).",false)
+  }).catch(function(){fim("Não consegui falar com o servidor.",true)})}
+function atEncerraConv(c){var M=c.msgs||[],ult=0;
+  if(c.encerrado_ate===undefined)return "";
+  M.forEach(function(m){if(m.dir==="CLIENTE"&&Number(m.ts)>ult)ult=Number(m.ts)});
+  if(!ult||(c.encerrado_ate!=null&&Number(c.encerrado_ate)>ult))return "";
+  return '<div style="margin-top:12px">'+atJoBt(c.tel8,ult,"👍 Encerrar conversa (não precisa responder)",true)+'</div>'}
 function atPill(m){var x=AT_MOT[m];return x?'<span style="display:inline-block;font-size:12px;font-weight:bold;color:'+x[1]+';background:'+x[2]+';border-radius:10px;padding:2px 8px">'+x[0]+'</span>':""}
 function atZap(c){var d=String(c.tel||"").replace(/\D/g,"");return d?'<a class="btn" style="display:block;text-align:center;text-decoration:none" href="https://wa.me/'+d+'">Abrir no WhatsApp</a>':""}
 function vAdAtend(h){
@@ -1021,6 +1039,7 @@ function vAdAtend(h){
   if(!r)return h+'<p class="peq">'+(S.ad.carregando?"Carregando…":"Sem dados.")+'</p></div>';
   var L=r.conversas||[];
   h+='<div class="peq" style="margin:8px 0">Últimos 3 dias · atualiza sozinho a cada 30 s</div>';
+  if(a.msg)h+='<div class="peq" style="font-weight:bold;margin:6px 0;color:'+(a.msg.erro?"#b02a37":"#0a7a3d")+'">'+esc(a.msg.m)+'</div>';
   if(r.precisam)h+='<div class="box" style="background:#fff8e6"><b>'+r.precisam+(r.precisam===1?" conversa precisa":" conversas precisam")+' de resposta</b><div class="peq">Elas aparecem primeiro, com a etiqueta.</div></div>';
   L.forEach(function(c){
     var pre=c.dir==="EQUIPE"?"Você: ":(c.dir==="BOT"?"Robô: ":""),precisa=c.precisa==="true";
@@ -1028,7 +1047,7 @@ function vAdAtend(h){
      +'<div class="linha" style="padding:0"><b>'+esc(c.nome||telFmt(c.tel))+'</b><span class="peq">'+esc(c.quando)+'</span></div>'
      +(c.nome?'<div class="peq">'+esc(telFmt(c.tel))+'</div>':'')
      +'<div style="margin-top:4px;font-size:14px;color:#444;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'+(c.midia?";font-style:italic":"")+'">'+esc(pre)+esc(c.resumo)+'</div>'
-     +(precisa?'<div style="margin-top:6px">'+atPill(c.motivo)+(c.sem_resp>1?' <span class="peq">'+c.sem_resp+' mensagens sem resposta</span>':'')+'</div>':'')
+     +(precisa?'<div style="margin-top:6px;display:flex;justify-content:space-between;align-items:center;gap:8px"><div>'+atPill(c.motivo)+(c.sem_resp>1?' <span class="peq">'+c.sem_resp+' mensagens sem resposta</span>':'')+'</div>'+atJoBt(c.tel8,c.ts,"👍 Encerrar",false)+'</div>':'')
      +'</div>'});
   if(!L.length)h+='<p class="peq">Nenhuma conversa encontrada.</p>';
   return h+'</div>'}
@@ -1052,6 +1071,7 @@ function vAtConv(h){
      +'<div style="font-size:11px;color:#888;text-align:right;margin-top:2px">'+esc(m.hora)+'</div></div></div>'});
   if(!(c.msgs||[]).length)h+='<p class="peq">Sem mensagens nos registros.</p>';
   var env=a.enviando===c.tel8;
+  h+=atEncerraConv(c);
   h+='<div class="box" style="margin-top:14px"><b>Responder</b>';
   if(a.msg)h+='<div class="peq" style="font-weight:bold;margin:6px 0;color:'+(a.msg.erro?"#b02a37":"#0a7a3d")+'">'+esc(a.msg.m)+'</div>';
   h+='<textarea id="atresp" maxlength="1500" placeholder="Escreva a mensagem para o cliente" oninput="adAtRasc(this.value)" style="width:100%;height:90px;font-size:16px;padding:8px;box-sizing:border-box"'+(env?' disabled':'')+'>'+esc((a.rasc||{})[c.tel8]||"")+'</textarea>'
