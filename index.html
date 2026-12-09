@@ -76,7 +76,7 @@
 <nav id="nav"></nav>
 <script>
 /* ===== Configuração ===== */
-var VERSAO="2026-12-07.3";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-09.1";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var BASE="https://boldsquid-n8n.cloudfy.live/webhook/app-pedidos/";
 var REST={
   familiar:{nome:"Restaurante Familiar",curto:"Familiar",cor:"#7a1f3d",claro:"#f6e6eb",logo:"logo-familiar.png",desc:"Almoço: marmitas e comida por quilo",zap:"554699877721"},
@@ -260,9 +260,8 @@ function abrirItem(chave){
   var g=gruposVisiveis().filter(function(x){return x.itens.indexOf(it)>=0})[0];
   if(g&&g.categoria==="ACAI"&&CARD.acai){S.sheet={chave:chave,item:it,quilo:false,acai:true,sel:[],qtd:1,obs:"",marcados:[],buffet:false};render();return}
   var buf=!!(g&&g.categoria==="TAMANHO"&&temBuffet());
-  // Marmitas P e M do Familiar já abrem com todo o buffet do dia marcado: o cliente só desmarca o que não quer
-  var todos=(buf&&S.slug==="familiar")?CARD.cardapio_dia.itens.map(function(b){return b.id}):[];
-  S.sheet={chave:chave,item:it,quilo:false,qtd:1,obs:"",marcados:todos,buffet:buf};render();
+  // Marmitas abrem com o buffet do dia DESMARCADO: o cliente marca o que quer (opcional)
+  S.sheet={chave:chave,item:it,quilo:false,qtd:1,obs:"",marcados:[],buffet:buf};render();
 }
 function abrirQuilo(){S.sheet={chave:"quilo",item:{nome:"Comida por quilo",preco:null},quilo:true,qtd:1,pessoas:1,obs:"",marcados:[],buffet:!!temBuffet()};render()}
 /* ===== Açaí (Esquinão): tamanho + acompanhamentos. Aqui é só PRÉVIA do preço; quem vale é o banco (mr_app_acai_calc) ===== */
