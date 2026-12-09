@@ -76,7 +76,7 @@
 <nav id="nav"></nav>
 <script>
 /* ===== Configuração ===== */
-var VERSAO="2026-12-09.1";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-09.2";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var BASE="https://boldsquid-n8n.cloudfy.live/webhook/app-pedidos/";
 var REST={
   familiar:{nome:"Restaurante Familiar",curto:"Familiar",cor:"#7a1f3d",claro:"#f6e6eb",logo:"logo-familiar.png",desc:"Almoço: marmitas e comida por quilo",zap:"554699877721"},
@@ -304,7 +304,7 @@ function vSheet(){
   }
   var h='<div class="sheetbg"><div class="sheet"><h2>'+esc(s.item.nome)+'</h2>'+(s.item.desc?'<div class="peq" style="font-size:14px;margin-bottom:6px">'+esc(s.item.desc)+'</div>':'');
   if(s.buffet){
-    h+='<div class="peq">Buffet de hoje — marque o que quer '+(s.quilo?'':'(opcional) ')+':</div>';
+    h+='<div class="peq">Buffet de hoje — marque pelo menos um:</div>';
     CARD.cardapio_dia.itens.forEach(function(b){h+='<label class="ck"><input type="checkbox" '+(s.marcados.indexOf(b.id)>=0?"checked":"")+' onchange="marcar('+b.id+')"> '+esc(b.nome)+'</label>'});
   }
   if(s.quilo)h+='<div class="peq" style="margin-top:12px"><b>Pessoas</b> (para quantas pessoas é esta marmita?)</div><div class="qty"><button onclick="mudaPes(-1)">−</button><span>'+s.pessoas+'</span><button onclick="mudaPes(1)">+</button></div>';
@@ -321,7 +321,7 @@ function mudaQtd(d){S.sheet.qtd=Math.max(1,S.sheet.qtd+d);acaiRender()}
 function nomesMarcados(ids){var r=[];(CARD.cardapio_dia?CARD.cardapio_dia.itens:[]).forEach(function(b){if(ids.indexOf(b.id)>=0)r.push(b.nome)});return r}
 function inserir(){
   var s=S.sheet;
-  if(s.quilo&&s.buffet&&s.marcados.length===0){alert("Marque pelo menos um item do buffet.");return}
+  if(s.buffet&&s.marcados.length===0){alert("Marque pelo menos um item do buffet.");return}
   S.cart.push({chave:s.chave,nome:s.item.nome,preco:s.acai?acaiCalc(s.item.preco,s.sel).preco:s.item.preco,qtd:s.quilo?1:s.qtd,obs:s.obs.trim(),marcados:s.marcados.slice(),quilo:!!s.quilo,pessoas:s.quilo?s.pessoas:undefined,acai:s.acai?s.sel.slice():undefined});
   track("item_add",{nome:s.item.nome,quilo:!!s.quilo});S.sheet=null;salvar();render();
 }
