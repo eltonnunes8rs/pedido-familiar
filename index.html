@@ -82,7 +82,7 @@
 <nav id="nav"></nav>
 <script>
 /* ===== Configuração ===== */
-var VERSAO="2026-12-11.1";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-11.2";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var BASE="https://boldsquid-n8n.cloudfy.live/webhook/app-pedidos/";
 var REST={
   familiar:{nome:"Restaurante Familiar",curto:"Familiar",cor:"#7a1f3d",claro:"#f6e6eb",logo:"logo-familiar.png",desc:"Almoço: marmitas e comida por quilo",zap:"554699877721"},
@@ -227,6 +227,7 @@ var ANUNCIOS=ANUNCIOS_TODOS;
 function adsDoDia(){var h=hojeBR();return ANUNCIOS_TODOS.filter(function(a){return a.ativo&&a.restaurantes.indexOf(S.slug)>=0&&a.inicio<=h&&h<=a.fim})}
 var ADI=0;
 function vAds(){
+  if(!(CARD&&CARD.anuncios_visivel===true))return '';   // interruptor em Gerencial > Configurações (nasce NAO)
   ANUNCIOS=adsDoDia();if(!ANUNCIOS.length)return '';
   var h='<div class="ads"><small>PUBLICIDADE · COMÉRCIO LOCAL</small><div class="adc" id="adc" onscroll="adScroll(this)">';
   ANUNCIOS.forEach(function(a,i){
@@ -763,7 +764,7 @@ function adConfig(){
 function adCfgSalva(k,v){
   S.ad.cfgMsg="";S.ad.cfgErro="";
   post("config-salvar",{token:token(),chave:k,valor:v}).then(function(r){
-    if(r&&r.ok){S.ad.cfg[k]=r.valor;S.ad.cfgMsg=r.mudou?"✅ Salvo: "+r.rotulo+(r.grupo?". A equipe foi avisada no grupo.":"."):"Sem mudança.";if(r.mudou)track("admin_config",{chave:k})}
+    if(r&&r.ok){S.ad.cfg[k]=r.valor;if(k==="anuncios_visivel"&&CARD)CARD.anuncios_visivel=String(r.valor).toUpperCase()==="SIM";S.ad.cfgMsg=r.mudou?"✅ Salvo: "+r.rotulo+(r.grupo?". A equipe foi avisada no grupo.":"."):"Sem mudança.";if(r.mudou)track("admin_config",{chave:k})}
     else S.ad.cfgErro=CFG_ERR[r&&r.erro]||CFG_ERR.falha;
     render()}).catch(function(){S.ad.cfgErro=CFG_ERR.falha;render()})}
 function adCfgTem(k){return S.ad.cfg&&S.ad.cfg[k]!==undefined}
@@ -805,7 +806,8 @@ function vAdConfig(){
     adCfgIn("convite_app_perguntas_min","Convite depois de quantas perguntas","num","")+
     adCfgOp("dica_modo","Dica depois do pedido",[["TODOS","Todos"],["TESTE","Só teste"],["DESLIGADA","Desligada"]])+
     adCfgIn("dica_perguntas_min","Dica depois de quantas perguntas","num","")+
-    adCfgSw("menu_botao_app","Botão do app no menu"));
+    adCfgSw("menu_botao_app","Botão do app no menu")+
+    adCfgSw("anuncios_visivel","Carrossel de anúncios na tela inicial","Visível ou não visível para os clientes."));
   h+=g("Dias e horário de abertura",vAdSemana())+g("Horários",adCfgIn("fixos_aviso_hora","Aviso dos fixos às","time"));
   h+=g("Lembretes e pedidos",
     adCfgIn("lembrete_pedido_min","Lembrar o cliente com pedido aberto","num","min")+
