@@ -82,7 +82,7 @@
 <nav id="nav"></nav>
 <script>
 /* ===== Configuração ===== */
-var VERSAO="2026-12-11.3";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-11.4";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var BASE="https://boldsquid-n8n.cloudfy.live/webhook/app-pedidos/";
 var REST={
   familiar:{nome:"Restaurante Familiar",curto:"Familiar",cor:"#7a1f3d",claro:"#f6e6eb",logo:"logo-familiar.png",desc:"Almoço: marmitas e comida por quilo",zap:"554699877721"},
@@ -814,7 +814,8 @@ function vAdAnForm(f){
   return h}
 /* ===== ADMIN: tela Configurações (dentro do Gerencial). O banco só aceita as chaves da lista permitida e avisa o grupo da equipe a cada mudança. ===== */
 function adPara(){if(S.ad.timer){clearInterval(S.ad.timer);S.ad.timer=null}}
-function adTela(t){S.ad.tela=t;S.ad.msg="";S.ad.erro="";S.ad.cfgMsg="";S.ad.cfgErro="";
+function adTela(t){var antes=S.ad.tela;S.ad.tela=t;
+  if((t==="cozinha"||t==="entregas")&&antes!=="cozinha"&&antes!=="entregas"){S.ad.cozVistos=null;cozSomLiga()}S.ad.msg="";S.ad.erro="";S.ad.cfgMsg="";S.ad.cfgErro="";
   if(t!=="tempo"&&t!=="cozinha"&&t!=="entregas"&&t!=="atendimento")adPara();
   if(t==="config")adConfig();
   else if(t==="anuncios")adAnLista();
@@ -1042,9 +1043,21 @@ function adCoz(silente){
   var meu=S.slug;
   post("gerencial-cozinha",{token:token()}).then(function(r){S.ad.carregando=false;
     if(S.slug!==meu||(S.ad.tela!=="cozinha"&&S.ad.tela!=="entregas"))return;
-    if(r&&r.ok){S.ad.coz=r;if(!silente)S.ad.erro=""}else if(!silente)S.ad.erro=(r&&r.erro==="sem_permissao")?"Sem permissão.":"Não consegui abrir a lista.";
+    if(r&&r.ok){S.ad.coz=r;if(!silente)S.ad.erro="";cozConfere(r)}else if(!silente)S.ad.erro=(r&&r.erro==="sem_permissao")?"Sem permissão.":"Não consegui abrir a lista.";
     render()}).catch(function(){S.ad.carregando=false;if(!silente)S.ad.erro="Não consegui falar com o servidor.";render()});
-  if(!S.ad.timer)S.ad.timer=setInterval(function(){if(S.view==="admin"&&(S.ad.tela==="cozinha"||S.ad.tela==="entregas"))adCoz(true);else adPara()},30000)}
+  if(!S.ad.timer)S.ad.timer=setInterval(function(){if(S.view==="admin"&&(S.ad.tela==="cozinha"||S.ad.tela==="entregas"))adCoz(true);else adPara()},15000)}
+/* ALARME de pedido novo (igual ao do Carniel): apito + vibração + faixa piscando no topo quando aparece um pedido NOVO na Cozinha/Entregas. O navegador só libera o som depois de um toque; por isso o som é aberto ao entrar na tela e, se mesmo assim ficar bloqueado, aparece o aviso "Toque para ativar o som". */
+var COZ_SOM=null,COZ_TRAVA=null;
+function cozSomLiga(){try{var A=window.AudioContext||window.webkitAudioContext;if(A){COZ_SOM=COZ_SOM||new A();COZ_SOM.resume()}}catch(e){}
+  try{if(navigator.wakeLock)navigator.wakeLock.request("screen").then(function(t){COZ_TRAVA=t},function(){})}catch(e){}}
+function cozSomAviso(){return(COZ_SOM&&COZ_SOM.state==="running")?'':'<div class="aviso" style="margin-top:8px;cursor:pointer" onclick="cozTesteSom()">🔇 Som desligado pelo navegador. Toque aqui para ativar o alarme.</div>'}
+function cozConfere(r){var v={},novo=false;(r.pedidos||[]).forEach(function(p){if(p.etapa==="NOVO"){if(S.ad.cozVistos&&!S.ad.cozVistos[p.id])novo=true;v[p.id]=1}});
+  S.ad.cozVistos=v;if(novo)cozApito()}
+function cozApito(){try{if(!COZ_SOM)cozSomLiga();var C=COZ_SOM;if(C){try{C.resume()}catch(e){}var k=C.createDynamicsCompressor(),g=C.createGain();g.gain.value=1;g.connect(k);k.connect(C.destination);var t0=C.currentTime+.03;for(var r=0;r<2;r++)[988,1319,988,1319].forEach(function(f,n){var o=C.createOscillator(),v=C.createGain(),t=t0+r*.95+n*.2;o.type="square";o.frequency.value=f;v.gain.setValueAtTime(.0001,t);v.gain.exponentialRampToValueAtTime(.8,t+.02);v.gain.exponentialRampToValueAtTime(.001,t+.18);o.connect(v);v.connect(g);o.start(t);o.stop(t+.19)})}
+  try{if(navigator.vibrate)navigator.vibrate([350,150,350,150,350])}catch(e){}cozAviso()}catch(e){}}
+function cozTesteSom(){cozSomLiga();cozApito();setTimeout(function(){if(S.view==="admin")render()},300)}
+function cozAviso(){try{var a=document.getElementById("cozNovo");if(a)a.remove();if(!document.getElementById("cozNovoCss")){var st=document.createElement("style");st.id="cozNovoCss";st.textContent="@keyframes cozPisca{0%,100%{background:#c0392b}50%{background:#f39c12}}";document.head.appendChild(st)}a=document.createElement("div");a.id="cozNovo";a.textContent="\uD83D\uDD14 NOVO PEDIDO!";a.style.cssText="position:fixed;top:0;left:0;right:0;z-index:99999;color:#fff;font:700 24px system-ui,sans-serif;text-align:center;padding:20px 10px;animation:cozPisca .5s infinite;box-shadow:0 4px 14px rgba(0,0,0,.35)";a.onclick=function(){a.remove()};document.body.appendChild(a);setTimeout(function(){if(a.parentNode)a.remove()},8000)}catch(e){}}
+document.addEventListener("visibilitychange",function(){try{if(!document.hidden&&S.view==="admin"&&(S.ad.tela==="cozinha"||S.ad.tela==="entregas")){cozSomLiga();adCoz(true)}}catch(e){}});
 function adEtapa(id,acao){
   if(S.ad.etapaOcupada)return;S.ad.etapaOcupada=true;S.ad.erro="";
   post("gerencial-etapa",{token:token(),pedido:id,acao:acao}).then(function(r){S.ad.etapaOcupada=false;
@@ -1068,11 +1081,11 @@ function vAdCoz(tela){
   var h='';if(S.ad.msg)h+='<div class="aviso" style="background:#d1e7dd;color:#0f5132">'+esc(S.ad.msg)+'</div>';
   var L=c.pedidos||[],novos=L.filter(function(p){return p.etapa==="NOVO"}),meio=L.filter(function(p){return p.etapa==="PRONTO"||p.etapa==="SAIU"||p.etapa==="BUSCAR"}),fim=L.filter(function(p){return p.etapa==="FIM"});
   if(tela==="cozinha"){
-    h+='<div class="peq">'+novos.length+' pedido(s) para fazer · atualiza a cada 30 s</div>';
+    h+='<div class="peq">'+novos.length+' pedido(s) para fazer · atualiza sozinho a cada 15 s</div>'+cozSomAviso()+'<button class="btn sec" style="margin:6px 0;padding:8px 12px;font-size:14px" onclick="cozTesteSom()">🔔 Testar alarme</button>';
     if(!novos.length)return h+'<div class="peq" style="margin-top:10px">Nenhum pedido novo agora.</div>';
     return h+novos.map(function(p){return vCozPed(p,tela)}).join("")}
   h+='<div class="linha" style="align-items:center;padding:8px 0"><span style="flex:1;min-width:0"><b>Avisar o cliente no WhatsApp</b><div class="peq">Manda mensagem quando tocar SAIU ou PODE VIR BUSCAR.</div></span><button onclick="adAvisoEtapas('+(c.aviso_ativo?"false":"true")+')" aria-pressed="'+!!c.aviso_ativo+'" style="flex:none;width:52px;height:30px;border-radius:15px;border:0;background:'+(c.aviso_ativo?"#0a7a3d":"#bbb")+';position:relative"><span style="position:absolute;top:3px;'+(c.aviso_ativo?"right":"left")+':3px;width:24px;height:24px;border-radius:50%;background:#fff"></span></button></div>';
-  h+='<div class="peq">'+meio.length+' pedido(s) prontos / em andamento · atualiza a cada 30 s</div>';
+  h+='<div class="peq">'+meio.length+' pedido(s) prontos / em andamento · atualiza sozinho a cada 15 s</div>'+cozSomAviso();
   h+=meio.length?meio.map(function(p){return vCozPed(p,tela)}).join(""):'<div class="peq" style="margin-top:10px">Nenhum pedido pronto agora. Marque PRONTO na Cozinha.</div>';
   if(fim.length)h+='<h3 style="margin-top:16px">Concluídos hoje ('+fim.length+')</h3>'+fim.map(function(p){return vCozPed(p,tela)}).join("");
   return h}
