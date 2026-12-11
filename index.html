@@ -82,7 +82,7 @@
 <nav id="nav"></nav>
 <script>
 /* ===== Configuração ===== */
-var VERSAO="2026-12-11.2";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-11.3";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var BASE="https://boldsquid-n8n.cloudfy.live/webhook/app-pedidos/";
 var REST={
   familiar:{nome:"Restaurante Familiar",curto:"Familiar",cor:"#7a1f3d",claro:"#f6e6eb",logo:"logo-familiar.png",desc:"Almoço: marmitas e comida por quilo",zap:"554699877721"},
@@ -214,34 +214,33 @@ function vEscolha(){
   h+='<div class="peq">Você entra uma vez só, com o seu WhatsApp, e vale para os dois.</div>'+vInstalar()+'<div class="peq" style="text-align:center;margin-top:18px">versão '+VERSAO+'</div></div>';
   return h;
 }
-/* ===== Carrossel de anúncios (TESTE VISUAL: só a imagem; exemplos fixos, nada vem do banco) ===== */
-function adImg(t,f,c){return 'data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 120"><rect width="360" height="120" fill="'+c+'"/><circle cx="320" cy="20" r="70" fill="#fff" opacity=".12"/><text x="44" y="52" font-family="Arial" font-weight="700" font-size="22" fill="#fff">'+t+'</text><text x="44" y="80" font-family="Arial" font-size="14" fill="#fff">'+f+'</text></svg>')}
-/* Formato já igual ao de uma futura tabela (id, anunciante, img, zap, restaurantes, ativo, inicio, fim) */
-var ANUNCIOS_TODOS=[
-  {id:1,anunciante:"Padaria Pão Quente",zap:"5546999999991",restaurantes:["familiar","esquinao"],ativo:true,inicio:"2026-12-01",fim:"2027-12-31",img:adImg("Padaria Pão Quente","Pães fresquinhos toda manhã","#b5651d")},
-  {id:2,anunciante:"Mecânica do Zé",zap:"5546999999992",restaurantes:["familiar","esquinao"],ativo:true,inicio:"2026-12-01",fim:"2027-12-31",img:adImg("Mecânica do Zé","Revisão e troca de óleo","#2c5f7c")},
-  {id:3,anunciante:"Studio Bela",zap:"5546999999993",restaurantes:["familiar","esquinao"],ativo:true,inicio:"2026-12-01",fim:"2027-12-31",img:adImg("Studio Bela","Corte, escova e manicure","#8e3b7a")},
-  {id:4,anunciante:"Floricultura Jardim",zap:"5546999999994",restaurantes:["familiar","esquinao"],ativo:true,inicio:"2026-12-01",fim:"2027-12-31",img:adImg("Floricultura Jardim","Buquês e arranjos","#3f7d4e")}
-];
-var ANUNCIOS=ANUNCIOS_TODOS;
-function adsDoDia(){var h=hojeBR();return ANUNCIOS_TODOS.filter(function(a){return a.ativo&&a.restaurantes.indexOf(S.slug)>=0&&a.inicio<=h&&h<=a.fim})}
-var ADI=0;
+/* ===== Carrossel de anúncios: vem do banco (cadastro em Gerencial > Carrossel), só aparece com o interruptor ligado ===== */
+var ANUNCIOS=[],ADS_SLUG="",ADI=0,ADV={};
+function adsCarrega(){
+  if(!(CARD&&CARD.anuncios_visivel===true)||!S.slug||ADS_SLUG===S.slug)return;
+  var meu=S.slug;ADS_SLUG=meu;ANUNCIOS=[];
+  post("anuncios",{slug:meu}).then(function(r){
+    if(S.slug!==meu)return;
+    ANUNCIOS=(r&&r.ok&&r.itens)||[];ANUNCIOS=ANUNCIOS.filter(function(a){return/^https:\/\//.test(a.url||"")&&/^data:image\//.test(a.imagem||"")});
+    ADI=0;if(S.view==="home")render()}).catch(function(){ADS_SLUG=""})}
+function adEvento(i,tipo){var a=ANUNCIOS[i];if(!a)return;
+  try{fetch(BASE+"anuncio-evento",{method:"POST",keepalive:true,headers:{"Content-Type":"application/json"},body:JSON.stringify({slug:S.slug,id:a.id,tipo:tipo,dev:devId()})}).catch(function(){})}catch(e){}}
+function adVisto(i){var a=ANUNCIOS[i];if(!a)return;var k="pf_adv_"+a.id+"_"+hojeBR();if(ADV[k]||lsGet(k,""))return;ADV[k]=1;lsSet(k,"1");adEvento(i,"VISTO")}
 function vAds(){
-  if(!(CARD&&CARD.anuncios_visivel===true))return '';   // interruptor em Gerencial > Configurações (nasce NAO)
-  ANUNCIOS=adsDoDia();if(!ANUNCIOS.length)return '';
+  adsCarrega();
+  if(!(CARD&&CARD.anuncios_visivel===true)||!ANUNCIOS.length)return '';   // interruptor em Gerencial > Configurações (nasce NAO)
   var h='<div class="ads"><small>PUBLICIDADE · COMÉRCIO LOCAL</small><div class="adc" id="adc" onscroll="adScroll(this)">';
-  ANUNCIOS.forEach(function(a,i){
-    h+='<div class="ad" onclick="adAbre('+i+')"><img src="'+a.img+'" alt="Anúncio"></div>'});
+  ANUNCIOS.forEach(function(a,i){h+='<div class="ad" onclick="adAbre('+i+')"><img src="'+a.imagem+'" alt="Anúncio"></div>'});
   h+='</div><div class="dots" id="addots">';
   ANUNCIOS.forEach(function(a,i){h+='<i'+(i===ADI?' class="on"':'')+'></i>'});
-  setTimeout(function(){var e=document.getElementById("adc");if(e)e.scrollLeft=ADI*(e.scrollWidth/ANUNCIOS.length)},0);
+  setTimeout(function(){var e=document.getElementById("adc");if(e){e.scrollLeft=ADI*(e.scrollWidth/ANUNCIOS.length);adVisto(ADI)}},0);
   return h+'</div></div>';
 }
-function adAbre(i){var a=ANUNCIOS[i];window.open('https://wa.me/'+a.zap+'?text='+encodeURIComponent("Oi! Vi o anúncio de vocês no app de pedidos."),"_blank")}
+function adAbre(i){var a=ANUNCIOS[i];if(!a||!/^https:\/\//.test(a.url))return;adEvento(i,"TOQUE");window.open(a.url,"_blank","noopener")}
 function adScroll(e){
-  var i=Math.round(e.scrollLeft/(e.scrollWidth/ANUNCIOS.length));ADI=Math.max(0,Math.min(ANUNCIOS.length-1,i));
+  var i=Math.round(e.scrollLeft/(e.scrollWidth/ANUNCIOS.length));ADI=Math.max(0,Math.min(ANUNCIOS.length-1,i));adVisto(ADI);
   var d=document.querySelectorAll("#addots i");for(var k=0;k<d.length;k++)d[k].className=k===ADI?"on":""}
-setInterval(function(){var e=document.getElementById("adc");if(!e||document.hidden)return;
+setInterval(function(){var e=document.getElementById("adc");if(!e||document.hidden||ANUNCIOS.length<2)return;
   var n=(ADI+1)%ANUNCIOS.length;e.scrollTo({left:n*(e.scrollWidth/ANUNCIOS.length),behavior:"smooth"})},5000);
 
 function vHome(){
@@ -740,11 +739,85 @@ function vAdCardapio(){
   if(c.mensagem)h+='<h2>Mensagem do WhatsApp</h2><textarea id="admsg" readonly style="width:100%;height:320px;font-size:14px">'+esc(c.mensagem)+'</textarea><button class="btn sec" onclick="adCopia()">Copiar mensagem</button>';
   else h+='<div class="peq">Depois de salvar, a mensagem aparece aqui para copiar.</div>';
   return h}
+/* ===== ADMIN: Carrossel (cadastro dos anúncios + resultados). Imagem vira JPEG pequeno e vai junto no cadastro. ===== */
+var AN_ERR={sem_permissao:"Sem permissão.",titulo_invalido:"Escreva o nome do comércio.",imagem_invalida:"Escolha uma imagem (JPG ou PNG).",tipo_invalido:"Escolha o tipo de link.",destino_invalido:"O telefone, o Instagram ou o site está inválido.",restaurante_invalido:"Marque pelo menos um restaurante.",datas_invalidas:"A data final é antes da inicial.",nao_achei:"Anúncio não encontrado.",falha:"Não consegui salvar. Tente de novo."};
+function anS(){return S.ad.an||(S.ad.an={lista:null,form:null,msg:"",erro:"",salvando:false,carregando:false})}
+function adAnLista(){var a=anS();a.carregando=true;a.erro="";render();
+  post("anuncio-lista",{token:token()}).then(function(r){a.carregando=false;
+    if(r&&r.ok)a.lista=r.itens||[];else a.erro=AN_ERR[r&&r.erro]||"Não consegui abrir o carrossel. O SQL 55 já foi rodado?";
+    render()}).catch(function(){a.carregando=false;a.erro="Não consegui falar com o servidor.";render()})}
+function adAnNovo(){var a=anS();a.msg="";a.erro="";a.form={id:null,titulo:"",imagem:"",tipo:"WHATSAPP",destino:"",mensagem:"",restaurantes:[S.slug],ordem:10,ativo:true,inicio:"",fim:""};render()}
+function adAnEdita(id){var a=anS(),x=(a.lista||[]).filter(function(i){return i.id===id})[0];if(!x)return;a.msg="";a.erro="";
+  a.form={id:x.id,titulo:x.titulo,imagem:x.imagem,tipo:x.tipo,destino:x.tipo==="INSTAGRAM"?"@"+x.destino:x.destino,mensagem:x.mensagem||"",restaurantes:x.restaurantes.slice(),ordem:x.ordem,ativo:x.ativo,inicio:x.inicio||"",fim:x.fim||""};render();window.scrollTo(0,0)}
+function adAnSet(k,v){anS().form[k]=v}
+function adAnTipo(v){anS().form.tipo=v;render()}
+function adAnRest(r,on){var f=anS().form,i=f.restaurantes.indexOf(r);if(on&&i<0)f.restaurantes.push(r);if(!on&&i>=0)f.restaurantes.splice(i,1)}
+function adAnImg(inp){var f=inp.files&&inp.files[0];if(!f)return;var a=anS();
+  var rd=new FileReader();rd.onload=function(){var im=new Image();im.onload=function(){
+    var W=720,H=280,c=document.createElement("canvas");c.width=W;c.height=H;var x=c.getContext("2d");
+    var sc=Math.max(W/im.width,H/im.height),w=im.width*sc,h=im.height*sc;x.fillStyle="#fff";x.fillRect(0,0,W,H);x.drawImage(im,(W-w)/2,(H-h)/2,w,h);
+    a.form.imagem=c.toDataURL("image/jpeg",0.8);a.erro="";render()};
+    im.onerror=function(){a.erro="Não consegui ler essa imagem.";render()};im.src=rd.result};
+  rd.readAsDataURL(f)}
+function adAnSalva(){var a=anS(),f=a.form;if(!f||a.salvando)return;
+  a.erro="";a.msg="";a.salvando=true;render();
+  post("anuncio-salvar",{token:token(),dados:{id:f.id,titulo:f.titulo,imagem:f.imagem,tipo:f.tipo,destino:f.destino,mensagem:f.mensagem,restaurantes:f.restaurantes,ordem:Number(f.ordem)||10,ativo:f.ativo,inicio:f.inicio||"",fim:f.fim||""}}).then(function(r){
+    a.salvando=false;
+    if(r&&r.ok){a.msg="✅ Anúncio salvo.";a.form=null;track("admin_anuncio",{id:r.id});adAnLista()}
+    else{a.erro=AN_ERR[r&&r.erro]||AN_ERR.falha;render()}}).catch(function(){a.salvando=false;a.erro=AN_ERR.falha;render()})}
+function adAnLiga(id,on){var a=anS();a.msg="";a.erro="";
+  post("anuncio-salvar",{token:token(),dados:{id:id,ativo:on}}).then(function(r){
+    if(r&&r.ok){a.msg=on?"✅ Anúncio ligado.":"Anúncio desligado.";adAnLista()}else{a.erro=AN_ERR[r&&r.erro]||AN_ERR.falha;render()}}).catch(function(){a.erro=AN_ERR.falha;render()})}
+function adAnApaga(id){var a=anS();
+  if(a.conf!==id){a.conf=id;render();return}
+  a.conf=null;post("anuncio-apagar",{token:token(),id:id}).then(function(r){
+    if(r&&r.ok){a.msg="Anúncio apagado.";adAnLista()}else{a.erro=AN_ERR[r&&r.erro]||AN_ERR.falha;render()}}).catch(function(){a.erro=AN_ERR.falha;render()})}
+function vAdAnuncios(){
+  var a=anS(),h="";
+  if(a.carregando&&!a.lista)return '<p class="peq">Carregando…</p>';
+  if(a.erro)h+='<div class="aviso">'+esc(a.erro)+'</div>';
+  if(a.msg)h+='<div class="aviso" style="background:#d1e7dd;color:#0f5132">'+esc(a.msg)+'</div>';
+  if(a.form)return h+vAdAnForm(a.form);
+  var vis=String(S.ad.cfg&&S.ad.cfg.anuncios_visivel||"").toUpperCase();
+  h+='<h2>Carrossel de anúncios</h2><div class="peq">Os anúncios só aparecem para os clientes se o carrossel estiver <b>visível</b> em Configurações'+(vis==="SIM"?' (agora está visível)':vis==="NAO"?' (agora está escondido)':'')+'.</div>';
+  h+='<button class="btn" onclick="adAnNovo()">+ Novo anúncio</button>';
+  var L=a.lista||[];
+  if(!L.length)h+='<p class="peq">Nenhum anúncio cadastrado ainda.</p>';
+  L.forEach(function(x){
+    var T={WHATSAPP:"WhatsApp "+telFmt(x.destino),INSTAGRAM:"Instagram @"+x.destino,SITE:x.destino}[x.tipo];
+    var per=(x.inicio||x.fim)?((x.inicio?x.inicio.split("-").reverse().join("/"):"já")+" até "+(x.fim?x.fim.split("-").reverse().join("/"):"sem fim")):"sem prazo";
+    h+='<div class="box"'+(x.ativo?'':' style="opacity:.6"')+'><img src="'+x.imagem+'" alt="" style="width:100%;border-radius:10px;display:block"><div style="margin-top:6px"><b>'+esc(x.titulo)+'</b> '+(x.ativo?'':'<small>(desligado)</small>')+'</div>'
+     +'<div class="peq">'+esc(T)+' · '+esc(x.restaurantes.map(function(r){return(REST[r]||{}).curto||r}).join(" e "))+' · '+esc(per)+'</div>'
+     +'<div style="margin:6px 0;font-size:14px">👁 '+x.vistas+' vistas · 👤 '+x.pessoas+' pessoas · 👆 '+x.toques+' toques · '+String(x.taxa).replace(".",",")+'% <span class="peq">(últimos 30 dias)</span></div>'
+     +'<button class="btn sec" style="display:inline-block;width:auto;margin:0 4px 0 0;padding:6px 12px;font-size:14px" onclick="adAnEdita('+x.id+')">Editar</button>'
+     +'<button class="btn sec" style="display:inline-block;width:auto;margin:0 4px 0 0;padding:6px 12px;font-size:14px" onclick="adAnLiga('+x.id+','+(x.ativo?'false':'true')+')">'+(x.ativo?'Desligar':'Ligar')+'</button>'
+     +'<button class="btn sec" style="display:inline-block;width:auto;margin:0;padding:6px 12px;font-size:14px" onclick="adAnApaga('+x.id+')">'+(a.conf===x.id?'Toque de novo para apagar':'Apagar')+'</button></div>'});
+  return h}
+function vAdAnForm(f){
+  var a=anS(),i='style="padding:8px;width:100%;box-sizing:border-box;font-size:15px;margin:2px 0 8px"';
+  var ph={WHATSAPP:"Telefone com DDD, ex.: (46) 99999-1234",INSTAGRAM:"@usuario ou link do perfil",SITE:"Endereço do site, ex.: www.loja.com.br"}[f.tipo];
+  var h='<h2>'+(f.id?'Editar anúncio':'Novo anúncio')+'</h2>'
+   +'<label class="peq">Nome do comércio (só para você)</label><input '+i+' value="'+esc(f.titulo)+'" oninput="adAnSet(\'titulo\',this.value)">'
+   +'<label class="peq">Imagem do anúncio (de preferência larga, com o nome e a frase já na arte)</label>'
+   +(f.imagem?'<img src="'+f.imagem+'" alt="" style="width:100%;border-radius:10px;display:block;margin:4px 0">':'')
+   +'<input type="file" accept="image/*" onchange="adAnImg(this)" style="margin:4px 0 10px;max-width:100%">'
+   +'<label class="peq">O toque na imagem abre</label><select '+i+' onchange="adAnTipo(this.value)">'+[["WHATSAPP","WhatsApp"],["INSTAGRAM","Instagram"],["SITE","Site"]].map(function(o){return '<option value="'+o[0]+'"'+(f.tipo===o[0]?' selected':'')+'>'+o[1]+'</option>'}).join("")+'</select>'
+   +'<input '+i+' placeholder="'+esc(ph)+'" value="'+esc(f.destino)+'" oninput="adAnSet(\'destino\',this.value)">';
+  if(f.tipo==="WHATSAPP")h+='<label class="peq">Mensagem que já vai escrita (opcional)</label><input '+i+' placeholder="Oi! Vi o anúncio de vocês no app" value="'+esc(f.mensagem)+'" oninput="adAnSet(\'mensagem\',this.value)">';
+  h+='<div class="peq">Mostrar em:</div>'+Object.keys(REST).map(function(r){return '<label class="ck"><input type="checkbox" '+(f.restaurantes.indexOf(r)>=0?'checked':'')+' onchange="adAnRest(\''+r+'\',this.checked)"> '+esc(REST[r].nome)+'</label>'}).join("")
+   +'<div style="margin-top:8px"><label class="peq">Começa em (opcional)</label><input type="date" '+i+' value="'+esc(f.inicio)+'" onchange="adAnSet(\'inicio\',this.value)">'
+   +'<label class="peq">Termina em (opcional)</label><input type="date" '+i+' value="'+esc(f.fim)+'" onchange="adAnSet(\'fim\',this.value)">'
+   +'<label class="peq">Ordem (menor aparece primeiro)</label><input type="number" '+i+' value="'+esc(f.ordem)+'" onchange="adAnSet(\'ordem\',this.value)"></div>'
+   +'<label class="ck"><input type="checkbox" '+(f.ativo?'checked':'')+' onchange="adAnSet(\'ativo\',this.checked)"> Anúncio ligado</label>'
+   +'<button class="btn" onclick="adAnSalva()">'+(a.salvando?'Salvando…':'Salvar anúncio')+'</button>'
+   +'<button class="btn sec" onclick="anS().form=null;render()">Cancelar</button>';
+  return h}
 /* ===== ADMIN: tela Configurações (dentro do Gerencial). O banco só aceita as chaves da lista permitida e avisa o grupo da equipe a cada mudança. ===== */
 function adPara(){if(S.ad.timer){clearInterval(S.ad.timer);S.ad.timer=null}}
 function adTela(t){S.ad.tela=t;S.ad.msg="";S.ad.erro="";S.ad.cfgMsg="";S.ad.cfgErro="";
   if(t!=="tempo"&&t!=="cozinha"&&t!=="entregas"&&t!=="atendimento")adPara();
   if(t==="config")adConfig();
+  else if(t==="anuncios")adAnLista();
   else if(t==="tempo")adTempo();
   else if(t==="cozinha"||t==="entregas")adCoz();
   else if(t==="atendimento"){var a_=atS();a_.tel8="";a_.conv=null;a_.busca="";adAtend()}
@@ -936,6 +1009,7 @@ function vAdMenu(){
   cs.push(["atendimento","","💬","Atendimento","Conversas do WhatsApp"]);
   cs.push(["clientes","","👥","Clientes","Busca e histórico"]);
   cs.push(["relatorio","","📊","Relatórios","Tendência do período"]);
+  cs.push(["anuncios","","📣","Carrossel","Anúncios e resultados"]);
   cs.push(["config","","⚙️","Configurações","Robô e restaurante"]);
   return '<div style="display:flex;flex-wrap:wrap;gap:10px">'+cs.map(function(c){return '<div onclick="adCard(\''+c[0]+'\',\''+c[1]+'\')" style="flex:1 1 calc(50% - 10px);box-sizing:border-box;min-width:0;background:#fff;border:1px solid var(--cl);border-radius:12px;padding:14px;cursor:pointer;text-align:center"><div style="width:46px;height:46px;border-radius:50%;background:var(--cl);display:flex;align-items:center;justify-content:center;margin:0 auto 8px;position:relative">'+icoSvg(c[2])+(c[0]==="atendimento"?atBadge():"")+'</div><b style="color:var(--c)">'+c[3]+'</b><div class="peq">'+c[4]+'</div></div>'}).join("")+'</div>'}
 function adSairTodos(){
@@ -1110,6 +1184,7 @@ function vAdmin(){
   if(a.tela==="clientes")return h+'<h2>Clientes</h2>'+vAdClientes()+'</div>';
   if(a.tela==="relatorio")return h+'<h2>Relatórios</h2>'+vAdRelatorio()+'</div>';
   if(a.tela==="config")return h+vAdConfig()+'</div>';
+  if(a.tela==="anuncios")return h+vAdAnuncios()+'</div>';
   h+='<h2>'+(S.slug==="familiar"&&a.sub==="cardapio"?'Cardápio do dia':'Itens e preços')+'</h2>';
   if(a.erro)h+='<div class="aviso">'+esc(a.erro)+'</div>';
   if(a.msg)h+='<div class="aviso" style="background:#d1e7dd;color:#0f5132">'+esc(a.msg)+'</div>';
