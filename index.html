@@ -82,7 +82,7 @@
 <nav id="nav"></nav>
 <script>
 /* ===== Configuração ===== */
-var VERSAO="2026-12-12.1";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-12.2";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var BASE="https://boldsquid-n8n.cloudfy.live/webhook/app-pedidos/";
 var REST={
   familiar:{nome:"Restaurante Familiar",curto:"Familiar",cor:"#7a1f3d",claro:"#f6e6eb",logo:"logo-familiar.png",desc:"Almoço: marmitas e comida por quilo",zap:"554699877721"},
@@ -1104,7 +1104,7 @@ function adAtend(sil){var a=atS(),meu=S.slug;
     if(r&&r.ok){a.l=r;if(!a.busca)a.prec=r.precisam;if(!sil)S.ad.erro=""}else if(!sil)S.ad.erro=AT_ERR[r&&r.erro]||"Não consegui abrir as conversas.";
     if(!atDigitando())render()}).catch(function(){S.ad.carregando=false;if(!sil)S.ad.erro="Não consegui falar com o servidor.";render()});
   if(!S.ad.timer)S.ad.timer=setInterval(function(){if(S.view==="admin"&&S.ad.tela==="atendimento")adAtend(true);else adPara()},30000)}
-function atDigitando(){var e=document.activeElement;return !!(e&&(e.id==="atbusca"||e.id==="atresp"||e.id==="atcad"))}
+function atDigitando(){var e=document.activeElement;return !!(e&&(e.id==="atbusca"||e.id==="atresp"||e.id==="atcad"||e.id==="atcmd"))}
 function adAtConv(t8,sil){var a=atS(),meu=S.slug;a.tel8=t8;
   if(!sil){S.ad.carregando=true;S.ad.erro="";render()}
   post("gerencial-conversa",{token:token(),tel8:t8}).then(function(r){S.ad.carregando=false;
@@ -1181,10 +1181,37 @@ function vAtConv(h){
   h+='<textarea id="atresp" maxlength="1500" placeholder="Escreva a mensagem para o cliente" oninput="adAtRasc(this.value)" style="width:100%;height:90px;font-size:16px;padding:8px;box-sizing:border-box"'+(env?' disabled':'')+'>'+esc((a.rasc||{})[c.tel8]||"")+'</textarea>'
    +'<button class="btn" onclick="adAtEnvia()"'+(env?' disabled':'')+'>'+(env?"Enviando…":"Enviar pelo WhatsApp")+'</button>'
    +'<div class="peq">Sai pelo número do '+esc((REST[S.slug]||{}).curto||"restaurante")+'. Enquanto você atende, o robô fica quieto para esse cliente.</div></div>';
+  h+=atCmdBox(c);
   if((c.pedidos||[]).length){
     h+='<h3 style="margin-top:16px">Últimos pedidos</h3>'+c.pedidos.map(function(p){return '<div style="background:#fff;border:1px solid #ddd;border-radius:10px;padding:10px;margin:8px 0"><div><b>#'+esc(String(p.numero||p.id))+'</b> · '+esc(p.quando)+' · '+(p.tipo==="ENTREGA"?"ENTREGA":"RETIRADA")+'<span style="float:right"><b>'+brl(p.valor)+'</b></span></div><div class="peq">'+esc(p.itens||"")+'</div></div>'}).join("")}
   h+=atCadFim(c);
   return h+'</div>'}
+/* Comando da equipe dentro da conversa (o mesmo que se manda ao robô): valor, peso, confirmar, cancelar... */
+var CMD_ERR={sem_permissao:"Sem permissão.",texto_invalido:"Escreva o comando.",dados_invalidos:"Não deu para enviar esse comando.",sem_pedido_hoje:"Este cliente não tem pedido hoje. Escreva com o número do pedido (ex.: valor 34 25,50).",varios_pedidos:"Este cliente tem mais de um pedido hoje. Escreva com o número do pedido."};
+function atCmdBox(c){
+  var a=atS(),env=a.cmdEnv===c.tel8,m=a.cmdMsg&&a.cmdMsg.t8===c.tel8?a.cmdMsg:null;
+  var h='<div class="box" style="margin-top:12px"><b>Comando do robô</b><div class="peq">Escreva como se mandasse para o robô. Ex.: <b>valor 25,50</b> · <b>peso 598g</b> · <b>confirmar</b> · <b>cancelar 12</b>. Sem o número do pedido, uso o pedido de hoje deste cliente.</div>';
+  if(m)h+='<div style="margin:8px 0;padding:8px;border-radius:8px;font-size:14px;white-space:pre-wrap;word-break:break-word;background:'+(m.erro?"#fde8ea":"#eef6ee")+';color:'+(m.erro?"#b02a37":"#14532d")+'">'+esc(m.m).replace(/\*([^*\n]+)\*/g,"<b>$1</b>")+(m.cli?'<div class="peq" style="margin-top:4px">O cliente também foi avisado.</div>':'')+'</div>';
+  h+='<div style="display:flex;gap:6px"><input id="atcmd" maxlength="300" placeholder="Comando" autocomplete="off" oninput="atCmdRasc(this.value)" onkeydown="if(event.key===\'Enter\')atCmdEnvia()" value="'+esc((a.cmdRasc||{})[c.tel8]||"")+'"'+(env?' disabled':'')+' style="flex:1;padding:10px;font-size:16px;box-sizing:border-box"><button class="btn" style="width:auto;margin:0;padding:10px 16px;font-size:15px" onclick="atCmdEnvia()"'+(env?' disabled':'')+'>'+(env?"…":"Enviar")+'</button></div></div>';
+  return h}
+function atCmdRasc(v){var a=atS();a.cmdRasc=a.cmdRasc||{};a.cmdRasc[a.tel8]=v}
+function atCmdEnvia(){
+  var a=atS(),t8=a.tel8,e=document.getElementById("atcmd"),txt=String(e?e.value:"").trim();
+  if(a.cmdEnv)return;
+  if(!txt){a.cmdMsg={t8:t8,erro:true,m:"Escreva o comando."};render();return}
+  a.cmdRasc=a.cmdRasc||{};a.cmdRasc[t8]=txt;
+  if(!a.cmdId||a.cmdId.t8!==t8||a.cmdId.txt!==txt)a.cmdId={t8:t8,txt:txt,id:Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,10)};
+  a.cmdEnv=t8;a.cmdMsg=null;render();
+  function falha(m){a.cmdEnv="";a.cmdMsg={t8:t8,erro:true,m:m};render()}
+  post("gerencial-comando",{token:token(),tel8:t8,texto:txt,envio_id:a.cmdId.id}).then(function(r){
+    if(!r||!r.ok){var n=(r&&r.numeros&&r.numeros.length)?" (nº "+r.numeros.join(", ")+")":"";falha((CMD_ERR[r&&r.erro]||"Não consegui executar o comando.")+n);return}
+    a.cmdEnv="";a.cmdId=null;delete a.cmdRasc[t8];
+    track("admin_atend_comando",{});
+    if(r.ja)a.cmdMsg={t8:t8,erro:false,m:"Esse comando já tinha sido executado."};
+    else if(!r.tratado)a.cmdMsg={t8:t8,erro:true,m:"O robô não reconheceu isso como comando."};
+    else a.cmdMsg={t8:t8,erro:false,m:r.texto||"Feito.",cli:!!r.avisou_cliente};
+    a.l=null;if(S.ad.tela==="atendimento"&&a.tel8===t8){render();adAtConv(t8,true)}else render()
+  }).catch(function(){falha("Não consegui falar com o servidor. Confira antes de repetir: o comando pode ter sido executado.")})}
 /* contato SEM cadastro (só nome do WhatsApp): botão pequeno no fim; ao tocar aparece o campo do nome */
 function atCadFim(c){
   if(!c.cliente_id||c.nome)return "";
