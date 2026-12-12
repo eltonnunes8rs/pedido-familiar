@@ -82,7 +82,7 @@
 <nav id="nav"></nav>
 <script>
 /* ===== Configuração ===== */
-var VERSAO="2026-12-11.4";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-12.1";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var BASE="https://boldsquid-n8n.cloudfy.live/webhook/app-pedidos/";
 var REST={
   familiar:{nome:"Restaurante Familiar",curto:"Familiar",cor:"#7a1f3d",claro:"#f6e6eb",logo:"logo-familiar.png",desc:"Almoço: marmitas e comida por quilo",zap:"554699877721"},
@@ -1104,7 +1104,7 @@ function adAtend(sil){var a=atS(),meu=S.slug;
     if(r&&r.ok){a.l=r;if(!a.busca)a.prec=r.precisam;if(!sil)S.ad.erro=""}else if(!sil)S.ad.erro=AT_ERR[r&&r.erro]||"Não consegui abrir as conversas.";
     if(!atDigitando())render()}).catch(function(){S.ad.carregando=false;if(!sil)S.ad.erro="Não consegui falar com o servidor.";render()});
   if(!S.ad.timer)S.ad.timer=setInterval(function(){if(S.view==="admin"&&S.ad.tela==="atendimento")adAtend(true);else adPara()},30000)}
-function atDigitando(){var e=document.activeElement;return !!(e&&(e.id==="atbusca"||e.id==="atresp"))}
+function atDigitando(){var e=document.activeElement;return !!(e&&(e.id==="atbusca"||e.id==="atresp"||e.id==="atcad"))}
 function adAtConv(t8,sil){var a=atS(),meu=S.slug;a.tel8=t8;
   if(!sil){S.ad.carregando=true;S.ad.erro="";render()}
   post("gerencial-conversa",{token:token(),tel8:t8}).then(function(r){S.ad.carregando=false;
@@ -1148,9 +1148,10 @@ function vAdAtend(h){
   L.forEach(function(c){
     var pre=c.dir==="EQUIPE"?"Você: ":(c.dir==="BOT"?"Robô: ":""),precisa=c.precisa==="true";
     h+='<div class="box" style="margin:8px 0;padding:10px;cursor:pointer;'+(precisa?"border-left:4px solid #b02a37;":"")+'" onclick="adAtAbre(\''+esc(c.tel8)+'\')">'
-     +'<div class="linha" style="padding:0"><b>'+esc(c.nome||telFmt(c.tel))+'</b><span class="peq">'+esc(c.quando)+'</span></div>'
+     +'<div class="linha" style="padding:0"><b>'+esc(c.nome||telFmt(c.tel))+(!c.nome&&c.push?' <span style="font-weight:400;color:#555">('+esc(c.push)+')</span>':'')+'</b><span class="peq">'+esc(c.quando)+'</span></div>'
      +(c.nome?'<div class="peq">'+esc(telFmt(c.tel))+'</div>':'')
      +'<div style="margin-top:4px;font-size:14px;color:#444;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'+(c.midia?";font-style:italic":"")+'">'+esc(pre)+esc(c.resumo)+'</div>'
+     +((c.pedidos&&c.pedidos.length)?'<div style="margin-top:6px"><span style="display:inline-block;background:#e6f4ea;color:#1e6b34;border-radius:12px;padding:2px 10px;font-size:13px;font-weight:600">✓ pedido #'+c.pedidos.map(function(n){return esc(n)}).join(" #")+'</span></div>':'')
      +(precisa?'<div style="margin-top:6px">'+atPill(c.motivo)+(c.sem_resp>1?' <span class="peq">'+c.sem_resp+' mensagens sem resposta</span>':'')+'</div>':'')
      +'</div>'});
   if(!L.length)h+='<p class="peq">Nenhuma conversa encontrada.</p>';
@@ -1160,7 +1161,7 @@ function vAtConv(h){
   h+='<button class="btn sec" style="margin:0 0 10px;padding:8px;font-size:14px;width:auto;display:inline-block" onclick="adAtFecha()">← Atendimento</button>';
   if(S.ad.erro)h+='<div class="aviso">'+esc(S.ad.erro)+'</div>';
   if(!c)return h+'<p class="peq">'+(S.ad.carregando?"Carregando…":"Sem dados.")+'</p></div>';
-  h+='<h2 style="margin-bottom:2px">'+esc(c.nome||telFmt(c.tel))+'</h2><div class="peq">'+esc(telFmt(c.tel))+'</div>';
+  h+='<h2 style="margin-bottom:2px">'+esc(c.nome||telFmt(c.tel))+(!c.nome&&c.push?' <span style="font-weight:400;font-size:15px;color:#555">('+esc(c.push)+')</span>':'')+'</h2><div class="peq">'+esc(telFmt(c.tel))+'</div>';
   if(c.humano)h+='<div style="margin:6px 0"><span class="chip" style="cursor:default">robô pausado: equipe atendendo</span></div>';
   h+='<div style="margin:8px 0">'+atZap(c)+(c.cliente_id?'<button class="btn sec" style="margin-top:0" onclick="adAtVerCli('+Number(c.cliente_id)+')">Ver cliente</button>':'')+'</div>';
   h+='<div class="peq" style="margin:6px 0">Para responder, escreva no fim da conversa. Foto, arquivo e áudio aparecem só como aviso: para ver, toque em "Abrir no WhatsApp".</div>';
@@ -1182,7 +1183,23 @@ function vAtConv(h){
    +'<div class="peq">Sai pelo número do '+esc((REST[S.slug]||{}).curto||"restaurante")+'. Enquanto você atende, o robô fica quieto para esse cliente.</div></div>';
   if((c.pedidos||[]).length){
     h+='<h3 style="margin-top:16px">Últimos pedidos</h3>'+c.pedidos.map(function(p){return '<div style="background:#fff;border:1px solid #ddd;border-radius:10px;padding:10px;margin:8px 0"><div><b>#'+esc(String(p.numero||p.id))+'</b> · '+esc(p.quando)+' · '+(p.tipo==="ENTREGA"?"ENTREGA":"RETIRADA")+'<span style="float:right"><b>'+brl(p.valor)+'</b></span></div><div class="peq">'+esc(p.itens||"")+'</div></div>'}).join("")}
+  h+=atCadFim(c);
   return h+'</div>'}
+/* contato SEM cadastro (só nome do WhatsApp): botão pequeno no fim; ao tocar aparece o campo do nome */
+function atCadFim(c){
+  if(!c.cliente_id||c.nome)return "";
+  var a=atS();
+  if(a.cadMostra===c.tel8)return '<div class="box" style="margin-top:10px;padding:8px;background:#fff8e1;border:1px solid #e0b100"><div class="peq">Contato sem cadastro.'+(c.push?' Nome no WhatsApp: <b>'+esc(c.push)+'</b>. Confira e ajuste se precisar:':' Digite o nome do cliente:')+'</div><div style="display:flex;gap:6px"><input id="atcad" maxlength="60" placeholder="Nome do cliente" value="'+esc(c.push||"")+'" autocomplete="off" onkeydown="if(event.key===\'Enter\')atCadSalva()" style="flex:1;padding:10px;font-size:16px;box-sizing:border-box"><button class="btn" style="width:auto;margin:0;padding:10px 16px;font-size:15px" onclick="atCadSalva()">Salvar</button></div></div>';
+  return '<div style="text-align:center;margin-top:10px"><button class="btn sec" style="width:auto;display:inline-block;margin:0;padding:6px 14px;font-size:13px" onclick="atCadMostra()">Cadastrar cliente</button></div>'}
+function atCadMostra(){var a=atS();a.cadMostra=a.tel8;render();setTimeout(function(){var e=document.getElementById("atcad");if(e){e.focus();e.scrollIntoView({block:"center"})}},80)}
+function atCadSalva(){var a=atS(),c=a.conv,e=document.getElementById("atcad"),n=e?e.value.trim():"";
+  if(!c||!c.cliente_id)return;
+  if(n.length<2){S.ad.erro="Digite o nome (pelo menos 2 letras).";render();return}
+  S.ad.erro="";
+  post("gerencial-cliente-nome",{token:token(),cliente:c.cliente_id,nome:n}).then(function(r){
+    if(r&&r.ok){a.cadMostra="";a.l=null;a.conv=null;render();adAtConv(a.tel8,true)}
+    else{S.ad.erro=(r&&r.erro==="nome_invalido")?"Nome inválido (2 a 60 letras).":"Não consegui cadastrar.";render()}
+  }).catch(function(){S.ad.erro="Não consegui falar com o servidor.";render()})}
 function vAdmin(){
   var a=S.ad,r=REST[S.slug]||{};
   var h='<header>Gerencial<small>'+esc(r.curto||"")+'</small></header><div class="pad"><div class="peq" style="text-align:right">versão '+VERSAO+'</div>';
