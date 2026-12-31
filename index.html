@@ -82,7 +82,7 @@
 <nav id="nav"></nav>
 <script>
 /* ===== Configuração ===== */
-var VERSAO="2026-12-31.1";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-31.2";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var BASE="https://boldsquid-n8n.cloudfy.live/webhook/app-pedidos/";
 var REST={
   familiar:{nome:"Restaurante Familiar",curto:"Familiar",cor:"#7a1f3d",claro:"#f6e6eb",logo:"logo-familiar.png",desc:"Almoço: marmitas e comida por quilo",zap:"554699877721"},
@@ -1337,6 +1337,32 @@ function render(){
   var tabs=[["home","Início"],["cart","Carrinho"+(q?" ("+q+")":"")],["pedidos","Pedidos"]];if(S.admin)tabs.push(["admin","Gerencial"]);
   $("#nav").innerHTML=tabs.map(function(t){var on=(v===t[0])||(t[0]==="home"&&(v==="menu"))||(t[0]==="cart"&&v==="checkout")||(t[0]==="pedidos"&&v==="done");return '<button class="'+(on?"on":"")+'" onclick="ir(\''+t[0]+'\')">'+t[1]+'</button>'}).join("");
 }
+/* ===== Botão voltar do celular: volta uma tela (ou fecha o card aberto) e só sai do app na tela inicial ===== */
+function voltarApp(){
+  var a=S.ad||{};
+  if(S.sheet){S.sheet=null;render();return true}
+  if(!S.slug||STATUS!=="ok"||S.view==="escolha")return false;
+  if(S.view==="admin"&&S.admin){
+    if(a.tela==="atendimento"&&atS().tel8){adAtFecha();return true}
+    if(a.tela==="clientes"&&a.cd){adVoltaCl();return true}
+    if(a.tela&&a.tela!=="menu"){adTela("menu");return true}
+    ir("home");return true}
+  if(S.view==="login"){ir(S.volta||"checkout");return true}
+  if(S.view==="checkout"||S.view==="cart"){ir("menu");return true}
+  if(S.view==="menu"||S.view==="pedidos"||S.view==="done"){ir("home");return true}
+  return false}
+(function(){
+  var trava=false;
+  function poe(){if(trava)return;try{history.pushState({pf:1},"");trava=true}catch(e){}}
+  // o Chrome ignora entradas criadas antes do primeiro toque do usuário, então a trava entra no primeiro toque
+  ["pointerdown","touchstart","click","keydown"].forEach(function(ev){document.addEventListener(ev,poe,{capture:true,passive:true})});
+  window.addEventListener("popstate",function(){
+    trava=false;
+    var ok=false;try{ok=voltarApp()}catch(e){console.log("voltar falhou",e);ok=true}
+    if(ok)poe();                                          // repõe a trava: o próximo "voltar" cai de novo aqui
+    else{try{history.back()}catch(e){}}                  // tela inicial: deixa o celular sair do app
+  })
+})();
 /* ===== Início: abre direto no último restaurante (ou ?r=esquinao); sem isso, mostra a escolha ===== */
 (function(){
   var r=null;try{r=new URLSearchParams(location.search).get("r")}catch(e){}
