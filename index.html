@@ -82,7 +82,7 @@
 <nav id="nav"></nav>
 <script>
 /* ===== Configuração ===== */
-var VERSAO="2026-12-12.2";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-31.1";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var BASE="https://boldsquid-n8n.cloudfy.live/webhook/app-pedidos/";
 var REST={
   familiar:{nome:"Restaurante Familiar",curto:"Familiar",cor:"#7a1f3d",claro:"#f6e6eb",logo:"logo-familiar.png",desc:"Almoço: marmitas e comida por quilo",zap:"554699877721"},
@@ -588,7 +588,7 @@ function checaAdmin(){
   if(!tk||/[?&](exemplo|falha)/.test(location.search)){S.admin=false;return}
   post("admin-itens",{token:tk}).then(function(r){
     if(S.slug!==meu)return;
-    if(r&&r.ok&&r.categorias){S.admin=true;S.ad.cats=r.categorias;atBolinha();if(S.view==="home"||S.view==="admin")render()}else{S.admin=false;render()}
+    if(r&&r.ok&&r.categorias){S.admin=true;S.ad.cats=r.categorias;atBolinha();ntBolinha();if(S.view==="home"||S.view==="admin")render()}else{S.admin=false;render()}
   }).catch(function(){S.admin=false})}
 function adSub(x){S.ad.sub=x;S.ad.msg="";S.ad.erro="";if(x==="cardapio"&&!S.ad.cardapio)adCarrega(hojeBR());if(x==="itens"&&!S.ad.cats)adItens();render()}
 function adItens(){
@@ -816,7 +816,7 @@ function vAdAnForm(f){
 function adPara(){if(S.ad.timer){clearInterval(S.ad.timer);S.ad.timer=null}}
 function adTela(t){var antes=S.ad.tela;S.ad.tela=t;
   if((t==="cozinha"||t==="entregas")&&antes!=="cozinha"&&antes!=="entregas"){S.ad.cozVistos=null;cozSomLiga()}S.ad.msg="";S.ad.erro="";S.ad.cfgMsg="";S.ad.cfgErro="";
-  if(t!=="tempo"&&t!=="cozinha"&&t!=="entregas"&&t!=="atendimento")adPara();
+  if(t!=="tempo"&&t!=="cozinha"&&t!=="entregas"&&t!=="atendimento"&&t!=="notas")adPara();
   if(t==="config")adConfig();
   else if(t==="anuncios")adAnLista();
   else if(t==="tempo")adTempo();
@@ -825,7 +825,8 @@ function adTela(t){var antes=S.ad.tela;S.ad.tela=t;
   else if(t==="pedidos")adPedidos(S.ad.pdData||hojeBR());
   else if(t==="clientes"){S.ad.cd=null;adClientes(S.ad.clBusca||"")}
   else if(t==="relatorio")adRelatorio(S.ad.relDias||30);
-  else if(t==="menu"){render();atBolinha()}
+  else if(t==="notas")adNotas();
+  else if(t==="menu"){render();atBolinha();ntBolinha()}
   else{if(S.slug==="familiar"&&S.ad.sub==="cardapio"&&!S.ad.cardapio)adCarrega(hojeBR());else if(!S.ad.cats)adItens();render()}}
 function adCard(t,sub){if(sub)S.ad.sub=sub;adTela(t)}
 var CFG_ERR={valor_invalido:"Valor inválido. Confira e tente de novo.",chave_invalida:"Opção desconhecida.",sem_permissao:"Sem permissão.",falha:"Não consegui salvar. Tente de novo."};
@@ -950,6 +951,7 @@ function adClientes(b){
     render();var e=document.getElementById("clb");if(e&&!S.ad.cd){e.focus();var n=e.value.length;e.setSelectionRange(n,n)}}).catch(function(){S.ad.carregando=false;S.ad.erro="Não consegui falar com o servidor.";render()})}
 function adBuscaCl(v){S.ad.clBusca=v;clearTimeout(clT);clT=setTimeout(function(){adClientes(v.trim())},400)}
 function adCliente(id){
+  if(!S.ad.cd||S.ad.cd.cliente.id!==id){S.ad.nota="";S.ad.notaMsg=null}
   S.ad.carregando=true;S.ad.erro="";render();
   post("gerencial-cliente",{token:token(),cliente:id}).then(function(r){S.ad.carregando=false;
     if(r&&r.ok)S.ad.cd=r;else S.ad.erro="Não consegui abrir o cliente.";render()}).catch(function(){S.ad.carregando=false;S.ad.erro="Não consegui falar com o servidor.";render()})}
@@ -966,7 +968,7 @@ function adSalvaNome(){
 function vAdClientes(){
   var a=S.ad,d=a.cd;
   if(d){var c=d.cliente;
-    var h='<button class="btn sec" style="margin:0 0 10px;padding:8px;font-size:14px;width:auto;display:inline-block" onclick="adVoltaCl()">← Clientes</button><h3>'+(a.ed?'<input id="cln" maxlength="60" value="'+esc(c.nome==="Sem nome"?"":c.nome)+'" onkeydown="if(event.key===\'Enter\')adSalvaNome()" style="width:100%;padding:12px;font-size:16px;box-sizing:border-box"><div style="display:flex;gap:8px"><button class="btn" style="margin:8px 0" onclick="adSalvaNome()"'+(a.carregando?' disabled':'')+'>Salvar nome</button><button class="btn sec" style="margin:8px 0" onclick="adEditaNome(false)">Cancelar</button></div>':esc(c.nome)+' <span onclick="adEditaNome(true)" title="Editar nome" style="cursor:pointer;vertical-align:middle;margin-left:6px"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="var(--c)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></span>')+'</h3><div class="peq">'+esc(c.tel)+(c.conta?' · cliente de conta':'')+'</div>'+(c.endereco?'<div class="peq">'+esc(c.endereco)+'</div>':'')+'<h3>Últimos pedidos</h3>';
+    var h='<button class="btn sec" style="margin:0 0 10px;padding:8px;font-size:14px;width:auto;display:inline-block" onclick="adVoltaCl()">← Clientes</button><h3>'+(a.ed?'<input id="cln" maxlength="60" value="'+esc(c.nome==="Sem nome"?"":c.nome)+'" onkeydown="if(event.key===\'Enter\')adSalvaNome()" style="width:100%;padding:12px;font-size:16px;box-sizing:border-box"><div style="display:flex;gap:8px"><button class="btn" style="margin:8px 0" onclick="adSalvaNome()"'+(a.carregando?' disabled':'')+'>Salvar nome</button><button class="btn sec" style="margin:8px 0" onclick="adEditaNome(false)">Cancelar</button></div>':esc(c.nome)+' <span onclick="adEditaNome(true)" title="Editar nome" style="cursor:pointer;vertical-align:middle;margin-left:6px"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="var(--c)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></span>')+'</h3><div class="peq">'+esc(c.tel)+(c.conta?' · cliente de conta':'')+'</div>'+(c.endereco?'<div class="peq">'+esc(c.endereco)+'</div>':'')+''+vNotaBox()+'<h3>Últimos pedidos</h3>';
     if(!d.pedidos.length)return h+'<div class="peq">Nenhum pedido finalizado.</div>';
     return h+d.pedidos.map(function(p){return '<div style="background:#fff;border:1px solid #ddd;border-radius:10px;padding:10px;margin:8px 0"><div><b>#'+(p.numero||p.id)+'</b> · '+esc(p.data)+' '+esc(p.hora)+' · '+tagOrigem(p.origem)+'<span style="float:right"><b>'+brl(p.valor)+'</b></span></div><div class="peq">'+esc(p.itens||"")+'</div><div class="peq">'+esc(p.forma)+(p.pago?' · pago':'')+'</div></div>'}).join("")}
   var h2=vAdNovoCl()+'<input id="clb" type="search" placeholder="Buscar por nome ou telefone" value="'+esc(a.clBusca)+'" oninput="adBuscaCl(this.value)" style="width:100%;padding:12px;font-size:16px;margin-bottom:8px;box-sizing:border-box">';
@@ -997,7 +999,7 @@ function vAdRelatorio(){
   var it=r.itens_app||[];
   if(it.length)h+='<h3>Mais pedidos no app</h3>'+it.map(function(x){return '<div>'+esc(x.nome)+' <b>'+x.qtd+'</b></div>'}).join("");
   return h}
-var ICO={"💬":'<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 11h7M8.5 14h4"/>',"🍳":'<path d="M6 13.8A4 4 0 0 1 7 6a5 5 0 0 1 10 0 4 4 0 0 1 1 7.8V20H6z"/><path d="M6 16.5h12"/>',"🚚":'<path d="M3 6h11v10H3z"/><path d="M14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',"📋":'<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4h6v2H9zM9 11h6M9 15h6"/>',"💲":'<path d="M3 12V4h8l9 9-8 8z"/><circle cx="7.5" cy="8.5" r="1"/>',"⏱️":'<path d="M3 12h4l3-7 4 14 3-7h4"/>',"🧾":'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',"👥":'<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c2.8 0 4.5 2 4.5 5"/>',"📊":'<path d="M4 4v16h16"/><path d="M8 15l4-5 3 3 5-7"/>',"⚙️":'<path d="M4 8h10M18 8h2M4 16h2M10 16h10"/><circle cx="16" cy="8" r="2"/><circle cx="8" cy="16" r="2"/>'};
+var ICO={"📣":'<path d="M4 10v4h3l8 5V5L7 10z"/><path d="M18.5 9a4 4 0 0 1 0 6"/>',"📝":'<path d="M5 3h10l4 4v14H5z"/><path d="M14 3v5h5"/><path d="M8 12h8M8 16h5"/>',"💬":'<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 11h7M8.5 14h4"/>',"🍳":'<path d="M6 13.8A4 4 0 0 1 7 6a5 5 0 0 1 10 0 4 4 0 0 1 1 7.8V20H6z"/><path d="M6 16.5h12"/>',"🚚":'<path d="M3 6h11v10H3z"/><path d="M14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',"📋":'<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4h6v2H9zM9 11h6M9 15h6"/>',"💲":'<path d="M3 12V4h8l9 9-8 8z"/><circle cx="7.5" cy="8.5" r="1"/>',"⏱️":'<path d="M3 12h4l3-7 4 14 3-7h4"/>',"🧾":'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',"👥":'<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c2.8 0 4.5 2 4.5 5"/>',"📊":'<path d="M4 4v16h16"/><path d="M8 15l4-5 3 3 5-7"/>',"⚙️":'<path d="M4 8h10M18 8h2M4 16h2M10 16h10"/><circle cx="16" cy="8" r="2"/><circle cx="8" cy="16" r="2"/>'};
 function icoSvg(k){return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="var(--c)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'+ICO[k]+'</svg>'}
 function vAdMenu(){
   var cs=[];
@@ -1008,11 +1010,12 @@ function vAdMenu(){
   cs.push(["cozinha","","🍳","Cozinha","Marcar pedido pronto"]);
   cs.push(["entregas","","🚚","Entregas","Saiu, buscar e entregue"]);
   cs.push(["atendimento","","💬","Atendimento","Conversas do WhatsApp"]);
+  cs.push(["notas","","📝","Notas","Recados para o caixa"]);
   cs.push(["clientes","","👥","Clientes","Busca e histórico"]);
   cs.push(["relatorio","","📊","Relatórios","Tendência do período"]);
   cs.push(["anuncios","","📣","Carrossel","Anúncios e resultados"]);
   cs.push(["config","","⚙️","Configurações","Robô e restaurante"]);
-  return '<div style="display:flex;flex-wrap:wrap;gap:10px">'+cs.map(function(c){return '<div onclick="adCard(\''+c[0]+'\',\''+c[1]+'\')" style="flex:1 1 calc(50% - 10px);box-sizing:border-box;min-width:0;background:#fff;border:1px solid var(--cl);border-radius:12px;padding:14px;cursor:pointer;text-align:center"><div style="width:46px;height:46px;border-radius:50%;background:var(--cl);display:flex;align-items:center;justify-content:center;margin:0 auto 8px;position:relative">'+icoSvg(c[2])+(c[0]==="atendimento"?atBadge():"")+'</div><b style="color:var(--c)">'+c[3]+'</b><div class="peq">'+c[4]+'</div></div>'}).join("")+'</div>'}
+  return '<div style="display:flex;flex-wrap:wrap;gap:10px">'+cs.map(function(c){return '<div onclick="adCard(\''+c[0]+'\',\''+c[1]+'\')" style="flex:1 1 calc(50% - 10px);box-sizing:border-box;min-width:0;background:#fff;border:1px solid var(--cl);border-radius:12px;padding:14px;cursor:pointer;text-align:center"><div style="width:46px;height:46px;border-radius:50%;background:var(--cl);display:flex;align-items:center;justify-content:center;margin:0 auto 8px;position:relative">'+icoSvg(c[2])+(c[0]==="atendimento"?atBadge():c[0]==="notas"?ntBadge():"")+'</div><b style="color:var(--c)">'+c[3]+'</b><div class="peq">'+c[4]+'</div></div>'}).join("")+'</div>'}
 function adSairTodos(){
   if(!S.ad.confSair){S.ad.confSair=true;render();return}
   S.ad.confSair=false;S.ad.carregando=true;render();
@@ -1089,10 +1092,61 @@ function vAdCoz(tela){
   h+=meio.length?meio.map(function(p){return vCozPed(p,tela)}).join(""):'<div class="peq" style="margin-top:10px">Nenhum pedido pronto agora. Marque PRONTO na Cozinha.</div>';
   if(fim.length)h+='<h3 style="margin-top:16px">Concluídos hoje ('+fim.length+')</h3>'+fim.map(function(p){return vCozPed(p,tela)}).join("");
   return h}
+/* ===== ADMIN: Notas para o caixa — recado preso a um cliente; imprime uma folha (não é pedido) e fica na tela até alguém marcar Resolvido. ===== */
+var NT_ERR={sem_permissao:"Sem permissão.",cliente_nao_existe:"Cliente não encontrado.",texto_vazio:"Escreva a nota.",texto_longo:"Nota muito longa (máximo 600 letras).",ja_resolvida:"Essa nota já estava resolvida. Atualizei a lista.",ja_aberta:"Essa nota já estava aberta. Atualizei a lista.",impressao_desligada:"A impressão das notas está desligada.",nao_deu:"Essa nota já está imprimindo. Aguarde um instante."};
+var NT_DEST=[["COZINHA","Cozinha"],["CAIXA","Caixa"],["NAO","Não imprimir"]];
+function ntBadge(){var n=S.ad.ntN||0;return n>0?'<span aria-label="notas sem resolver" style="position:absolute;top:-4px;right:-6px;min-width:18px;height:18px;border-radius:9px;background:#b02a37;color:#fff;font-size:11px;font-weight:bold;line-height:18px;padding:0 4px;box-sizing:border-box">'+(n>99?"99+":n)+'</span>':""}
+function ntPost(b){b.token=token();return post("gerencial-notas",b)}
+function ntBolinha(){var meu=S.slug;ntPost({acao:"contar"}).then(function(r){if(S.slug!==meu||!r||!r.ok)return;S.ad.ntN=r.n;if(S.view==="admin"&&S.ad.tela==="menu")render()}).catch(function(){})}
+function adNotas(sil){var meu=S.slug;
+  if(!sil){S.ad.carregando=true;S.ad.erro="";render()}
+  ntPost({acao:"listar"}).then(function(r){S.ad.carregando=false;
+    if(S.slug!==meu||S.ad.tela!=="notas")return;
+    if(r&&r.ok){S.ad.nt=r;S.ad.ntN=r.n}else if(!sil)S.ad.erro=NT_ERR[r&&r.erro]||"Não consegui abrir as notas.";
+    render()}).catch(function(){S.ad.carregando=false;if(!sil)S.ad.erro="Não consegui falar com o servidor.";render()});
+  if(!S.ad.timer)S.ad.timer=setInterval(function(){if(S.view==="admin"&&S.ad.tela==="notas")adNotas(true);else adPara()},30000)}
+function ntMuda(acao,id,ok,texto){
+  if(S.ad.ntOcupada)return;S.ad.ntOcupada=true;S.ad.msg="";S.ad.erro="";
+  ntPost({acao:acao,id:id,texto:texto||""}).then(function(r){S.ad.ntOcupada=false;
+    if(r&&r.ok){S.ad.msg=ok;track("admin_nota_"+acao,{})}else S.ad.erro=NT_ERR[r&&r.erro]||"Não consegui mudar a nota.";
+    adNotas(true)}).catch(function(){S.ad.ntOcupada=false;S.ad.erro="Não consegui falar com o servidor.";render()})}
+function ntEnvia(){
+  var c=S.ad.cd&&S.ad.cd.cliente,t=String(S.ad.nota||"").trim();if(!c||S.ad.notaEnv)return;
+  if(!t){S.ad.notaMsg={erro:true,m:NT_ERR.texto_vazio};render();return}
+  S.ad.notaEnv=true;S.ad.notaMsg=null;render();
+  ntPost({acao:"criar",cliente:c.id,texto:t}).then(function(r){S.ad.notaEnv=false;
+    if(r&&r.ok){if(S.ad.cd&&S.ad.cd.cliente.id===c.id){S.ad.nota="";S.ad.notaMsg={m:r.destino==="NAO"?"Nota guardada na tela Notas.":"Nota guardada na tela Notas e enviada para a impressora ("+(r.destino==="COZINHA"?"cozinha":"caixa")+")."}}S.ad.ntN=r.n;track("admin_nota_criar",{})}
+    else S.ad.notaMsg={erro:true,m:NT_ERR[r&&r.erro]||"Não consegui guardar a nota."};
+    render()}).catch(function(){S.ad.notaEnv=false;S.ad.notaMsg={erro:true,m:"Não consegui falar com o servidor. Veja na tela Notas antes de repetir."};render()})}
+function vNotaBox(){var m=S.ad.notaMsg;
+  return '<div class="box" style="margin:10px 0"><b>Nota para o caixa</b><div class="peq">Fica na tela Notas até alguém marcar Resolvido. Não é pedido.</div><textarea id="ntxt" maxlength="600" placeholder="Ex.: ficou devendo 2 refrigerantes" oninput="S.ad.nota=this.value" style="width:100%;height:76px;margin-top:6px;padding:8px;font:inherit;font-size:16px;box-sizing:border-box"'+(S.ad.notaEnv?' disabled':'')+'>'+esc(S.ad.nota||"")+'</textarea>'
+   +(m?'<div class="peq" style="font-weight:bold;margin:4px 0;color:'+(m.erro?"#b02a37":"#0a7a3d")+'">'+esc(m.m)+'</div>':'')
+   +'<button class="btn" style="margin:4px 0 0" onclick="ntEnvia()"'+(S.ad.notaEnv?' disabled':'')+'>'+(S.ad.notaEnv?"Enviando…":"Enviar nota")+'</button></div>'}
+function ntNova(){S.ad.cd=null;S.ad.clBusca="";adTela("clientes")}
+function vAdNotas(){
+  var r=S.ad.nt,h='';
+  if(S.ad.erro)h+='<div class="aviso">'+esc(S.ad.erro)+'</div>';
+  if(S.ad.msg)h+='<div class="aviso" style="background:#d1e7dd;color:#0f5132">'+esc(S.ad.msg)+'</div>';
+  if(!r)return h+(S.ad.carregando?'<div class="peq">Carregando…</div>':'');
+  var l=r.lista||[],ab=l.filter(function(x){return !x.resolvida}),rs=l.filter(function(x){return x.resolvida});
+  var IMP={IMPRESSA:"impressa",FILA:"na fila da impressora",SO_TELA:"só na tela"};
+  function cart(x){return '<div style="background:#fff;border:1px solid #ddd;border-radius:10px;padding:10px;margin:8px 0'+(x.resolvida?';opacity:.7':'')+'"><div class="linha" style="padding:0"><b>'+esc(x.cliente)+'</b><span class="peq">'+esc(x.quando)+'</span></div>'
+    +(x.tel?'<div class="peq">'+esc(telFmt(x.tel))+'</div>':'')
+    +'<div style="white-space:pre-wrap;word-break:break-word;margin:6px 0;font-size:16px">'+esc(x.texto)+'</div>'
+    +'<div class="peq">Anotou: '+esc(x.por||"")+' · '+(IMP[x.impressao]||'<b style="color:#b02a37">não imprimiu</b>')+'</div>'
+    +(x.resolvida?'<div class="peq">Resolvida em '+esc(x.resolvida_quando)+(x.resolvida_por?' por '+esc(x.resolvida_por):'')+'</div><button class="btn sec" style="margin:8px 0 0;padding:8px;font-size:14px" onclick="ntMuda(\'reabrir\','+x.id+',\'Nota reaberta.\')">Reabrir</button>'
+      :'<div style="display:flex;gap:8px;margin-top:8px"><button class="btn" style="flex:1;margin:0" onclick="ntMuda(\'resolver\','+x.id+',\'Nota resolvida.\')">Resolvido</button>'+(x.impressao==="IMPRESSA"||x.impressao==="NAO_IMPRIMIU"?'<button class="btn sec" style="flex:1;margin:0;font-size:14px" onclick="ntMuda(\'reimprimir\','+x.id+',\'Enviada de novo para a impressora.\')">Imprimir de novo</button>':'')+'</div>')+'</div>'}
+  h+='<button class="btn sec" style="margin:0 0 8px;padding:8px 12px;font-size:14px;width:auto;display:inline-block" onclick="ntNova()">+ Nova nota (escolher o cliente)</button>';
+  h+='<div class="peq">'+(ab.length?ab.length+(ab.length===1?" nota sem resolver":" notas sem resolver"):"Nenhuma nota sem resolver.")+'</div>'+ab.map(cart).join("");
+  if(rs.length)h+='<h3 style="margin-top:16px">Resolvidas</h3><div class="peq">Últimos 7 dias</div>'+rs.map(cart).join("");
+  h+='<div class="box" style="margin-top:16px"><b>Onde imprimir as notas</b><div style="display:flex;gap:6px;margin-top:8px">'+NT_DEST.filter(function(d){return S.slug==="familiar"||d[0]!=="COZINHA"}).map(function(d){return '<button class="btn'+(r.destino===d[0]?'':' sec')+'" aria-pressed="'+(r.destino===d[0])+'" style="flex:1;margin:0;padding:8px 4px;font-size:14px" onclick="ntMuda(\'destino\',0,\'Impressão das notas: '+d[1]+'.\',\''+d[0]+'\')">'+d[1]+'</button>'}).join("")+'</div></div>';
+  return h}
 /* ===== ADMIN: Atendimento — conversas do WhatsApp do restaurante dentro do app. O banco confere admin e restaurante; o envio sai pelo n8n (uazapi do restaurante certo). ===== */
 var AT_ERR={sem_permissao:"Sem permissão.",sem_conversa:"Não achei essa conversa.",texto_invalido:"Escreva a mensagem (até 1500 letras).",dados_invalidos:"Não deu para enviar essa mensagem.",enviando:"Já estou enviando essa mensagem. Aguarde um instante.",envio_falhou:"O WhatsApp não aceitou a mensagem. Confira antes de repetir."};
 var AT_MOT={pediu_atendente:["Pediu atendente","#b02a37","#fde8ea"],nao_entendeu:["Robô não entendeu","#b36b00","#fff3d6"],aguardando:["Aguardando resposta","#b36b00","#fff3d6"]};
 function atS(){return S.ad.at||(S.ad.at={l:null,busca:"",tel8:"",conv:null,rasc:{},env:null,enviando:"",msg:null,prec:null})}
+/* áudio sem fala: a transcrição automática devolve "<noise>" */
+function atAudio(t){return String(t||"").replace(/^(🎤 )?\s*(<noise>|\[?áudio sem fala\]?|\(inaudível\))\s*$/i,"🎤 (áudio sem fala)")}
 function atBadge(){var n=atS().prec;return n>0?'<span style="position:absolute;top:-4px;right:-6px;min-width:18px;height:18px;border-radius:9px;background:#b02a37;color:#fff;font-size:11px;font-weight:bold;line-height:18px;padding:0 4px;box-sizing:border-box">'+n+'</span>':""}
 function atBolinha(){var meu=S.slug;
   post("gerencial-atendimentos",{token:token(),busca:""}).then(function(r){if(S.slug!==meu||!r||!r.ok)return;atS().prec=r.precisam;if(S.view==="admin"&&S.ad.tela==="menu")render()}).catch(function(){})}
@@ -1150,7 +1204,7 @@ function vAdAtend(h){
     h+='<div class="box" style="margin:8px 0;padding:10px;cursor:pointer;'+(precisa?"border-left:4px solid #b02a37;":"")+'" onclick="adAtAbre(\''+esc(c.tel8)+'\')">'
      +'<div class="linha" style="padding:0"><b>'+esc(c.nome||telFmt(c.tel))+(!c.nome&&c.push?' <span style="font-weight:400;color:#555">('+esc(c.push)+')</span>':'')+'</b><span class="peq">'+esc(c.quando)+'</span></div>'
      +(c.nome?'<div class="peq">'+esc(telFmt(c.tel))+'</div>':'')
-     +'<div style="margin-top:4px;font-size:14px;color:#444;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'+(c.midia?";font-style:italic":"")+'">'+esc(pre)+esc(c.resumo)+'</div>'
+     +'<div style="margin-top:4px;font-size:14px;color:#444;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'+(c.midia?";font-style:italic":"")+'">'+esc(pre)+esc(atAudio(c.resumo))+'</div>'
      +((c.pedidos&&c.pedidos.length)?'<div style="margin-top:6px"><span style="display:inline-block;background:#e6f4ea;color:#1e6b34;border-radius:12px;padding:2px 10px;font-size:13px;font-weight:600">✓ pedido #'+c.pedidos.map(function(n){return esc(n)}).join(" #")+'</span></div>':'')
      +(precisa?'<div style="margin-top:6px">'+atPill(c.motivo)+(c.sem_resp>1?' <span class="peq">'+c.sem_resp+' mensagens sem resposta</span>':'')+'</div>':'')
      +'</div>'});
@@ -1164,12 +1218,12 @@ function vAtConv(h){
   h+='<h2 style="margin-bottom:2px">'+esc(c.nome||telFmt(c.tel))+(!c.nome&&c.push?' <span style="font-weight:400;font-size:15px;color:#555">('+esc(c.push)+')</span>':'')+'</h2><div class="peq">'+esc(telFmt(c.tel))+'</div>';
   if(c.humano)h+='<div style="margin:6px 0"><span class="chip" style="cursor:default">robô pausado: equipe atendendo</span></div>';
   h+='<div style="margin:8px 0">'+atZap(c)+(c.cliente_id?'<button class="btn sec" style="margin-top:0" onclick="adAtVerCli('+Number(c.cliente_id)+')">Ver cliente</button>':'')+'</div>';
-  h+='<div class="peq" style="margin:6px 0">Para responder, escreva no fim da conversa. Foto, arquivo e áudio aparecem só como aviso: para ver, toque em "Abrir no WhatsApp".</div>';
+  h+='<div class="peq" style="margin:6px 0">Para responder, escreva no fim da conversa. O áudio do cliente (🎤) já aparece escrito, em transcrição automática. Foto (📷) e arquivo (📎) aparecem só com a descrição: para ver ou ouvir o original, toque em "Abrir no WhatsApp".</div>';
   var dia="";
   (c.msgs||[]).forEach(function(m){
     if(m.dia!==dia){dia=m.dia;h+='<div style="text-align:center;margin:12px 0 6px"><span class="peq" style="background:#eee;border-radius:10px;padding:2px 10px">'+esc(dia)+'</span></div>'}
     var cli=m.dir==="CLIENTE",bot=m.dir==="BOT",bg=cli?"#fff":(bot?"#eef1f6":"#d9f2e3"),al=cli?"flex-start":"flex-end";
-    var txt=esc(m.texto).replace(/\*([^*\n]+)\*/g,"<b>$1</b>").replace(/\n/g,"<br>");
+    var txt=esc(atAudio(m.texto)).replace(/\*([^*\n]+)\*/g,"<b>$1</b>").replace(/\n/g,"<br>");
     h+='<div style="display:flex;justify-content:'+al+';margin:4px 0"><div style="max-width:86%;background:'+bg+';border:1px solid #ddd;border-radius:12px;padding:7px 10px;font-size:14px;word-break:break-word">'
      +(bot?'<div style="font-size:11px;font-weight:bold;color:#5a6b86;margin-bottom:2px">Robô</div>':(cli?"":'<div style="font-size:11px;font-weight:bold;color:#0a7a3d;margin-bottom:2px">Você</div>'))
      +'<div'+(m.midia?' style="font-style:italic;color:#555"':'')+'>'+txt+'</div>'
@@ -1237,6 +1291,7 @@ function vAdmin(){
   if(a.tela==="cozinha")return h+'<h2>Cozinha</h2>'+vAdCoz("cozinha")+'</div>';
   if(a.tela==="entregas")return h+'<h2>Entregas</h2>'+vAdCoz("entregas")+'</div>';
   if(a.tela==="atendimento")return vAdAtend(h);
+  if(a.tela==="notas")return h+'<h2>Notas para o caixa</h2>'+vAdNotas()+'</div>';
   if(a.tela==="pedidos")return h+'<h2>Pedidos do dia</h2>'+vAdPedidos()+'</div>';
   if(a.tela==="clientes")return h+'<h2>Clientes</h2>'+vAdClientes()+'</div>';
   if(a.tela==="relatorio")return h+'<h2>Relatórios</h2>'+vAdRelatorio()+'</div>';
