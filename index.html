@@ -82,7 +82,7 @@
 <nav id="nav"></nav>
 <script>
 /* ===== Configuração ===== */
-var VERSAO="2026-12-31.4";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-31.5";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var BASE="https://boldsquid-n8n.cloudfy.live/webhook/app-pedidos/";
 var REST={
   familiar:{nome:"Restaurante Familiar",curto:"Familiar",cor:"#7a1f3d",claro:"#f6e6eb",logo:"logo-familiar.png",desc:"Almoço: marmitas e comida por quilo",zap:"554699877721"},
@@ -1041,7 +1041,7 @@ function vAdNovoCl(){
   return '<div class="box" style="margin:0 0 10px"><b>Novo cliente</b>'+(S.ad.novoErro?'<div class="aviso" style="margin-top:6px">'+esc(S.ad.novoErro)+'</div>':'')+
     '<input id="nct" inputmode="tel" placeholder="Telefone com DDD" style="width:100%;padding:12px;font-size:16px;margin-top:8px;box-sizing:border-box"><input id="ncn" maxlength="60" placeholder="Nome" style="width:100%;padding:12px;font-size:16px;margin-top:8px;box-sizing:border-box">'+
     '<div style="display:flex;gap:8px;margin-top:8px"><button class="btn" style="flex:1" onclick="adCriaCl()">Salvar</button><button class="btn sec" style="flex:1" onclick="adNovoCl()">Cancelar</button></div></div>'}
-/* ===== ADMIN: Cozinha e Entregas. Cozinha = pedidos novos (botão PRONTO). Entregas = prontos (SAIU / PODE VIR BUSCAR / ENTREGUE). O banco confere o admin e o restaurante; o aviso ao cliente só sai se estiver ligado. ===== */
+/* ===== ADMIN: Cozinha e Entregas. Cozinha = pedidos novos (botão PRONTO, opcional). Entregas = abas Para sair (todo pedido que ainda não saiu, retirada também) / Na rua / Retirada / Entregues; antes do SQL 60 só entram os marcados PRONTO. O banco confere o admin e o restaurante; o aviso ao cliente só sai se estiver ligado. ===== */
 var COZ_ERR={ja_andou:"Esse pedido já mudou em outra tela. Atualizei a lista.",nao_achou:"Pedido não encontrado.",sem_permissao:"Sem permissão.",entregue_pelo_robo:"Esse pedido foi entregue pelo robô; não dá para voltar por aqui."};
 function adCoz(silente){
   if(!silente){S.ad.carregando=true;S.ad.erro="";render()}
@@ -1082,24 +1082,25 @@ function vPagCoz(p){
 function vCozPed(p,tela){
   var b=function(t,acao,cor,sec){return '<button class="btn'+(sec?' sec':'')+'" style="flex:1;padding:12px;font-size:16px;'+(cor?'background:'+cor+';color:#fff;':'')+'" onclick="adEtapa('+p.id+',\''+acao+'\')">'+t+'</button>'};
   var ret=p.tipo==="RETIRADA",btn="";
-  if(p.etapa==="NOVO")btn=b("✅ PRONTO","PRONTO","#0a7a3d");
-  else if(p.etapa==="PRONTO")btn=b(ret?"📣 PODE VIR BUSCAR":"🛵 SAIU",ret?"BUSCAR":"SAIU","#0b5ed7")+b(ret?"RETIRADO":"ENTREGUE","ENTREGUE","",true)+b("↩","VOLTAR","",true);
+  if(p.etapa==="NOVO"&&tela==="cozinha")btn=b("✅ PRONTO","PRONTO","#0a7a3d");
+  else if(p.etapa==="PRONTO"||p.etapa==="NOVO")btn=b(ret?"📣 PODE VIR BUSCAR":"🛵 SAIU",ret?"BUSCAR":"SAIU","#0b5ed7")+b(ret?"RETIRADO":"ENTREGUE","ENTREGUE","",true)+(p.etapa==="PRONTO"?b("↩","VOLTAR","",true):"");
   else if(p.etapa==="SAIU"||p.etapa==="BUSCAR")btn=b(ret?"✅ RETIRADO":"✅ ENTREGUE","ENTREGUE","#0a7a3d")+b("↩ Voltar","VOLTAR","",true);
   else btn=b("↩ Voltar","VOLTAR","",true);
-  var st=p.etapa==="SAIU"?" · 🛵 saiu":p.etapa==="BUSCAR"?" · 📣 chamado":p.etapa==="PRONTO"&&p.pronta?" · pronto "+esc(p.pronta):"";
+  var st=p.etapa==="SAIU"?" · 🛵 saiu":p.etapa==="BUSCAR"?" · 📣 chamado":p.etapa==="PRONTO"&&p.pronta?" · pronto "+esc(p.pronta):p.etapa==="NOVO"&&tela!=="cozinha"?" · na cozinha":"";
   return '<div style="background:#fff;border:1px solid #ddd;border-radius:10px;padding:10px;margin:8px 0"><div><b>#'+esc(String(p.numero||p.id))+'</b> · '+esc(p.hora)+' · <b>'+(ret?"RETIRADA":"ENTREGA")+'</b>'+st+'</div><div><b>'+esc(p.cliente)+'</b></div><div>'+esc(p.itens||"")+'</div>'+vPagCoz(p)+(p.endereco&&!ret?'<div class="peq">'+esc(p.endereco)+'</div>':'')+(p.obs?'<div class="peq">Obs: '+esc(p.obs)+'</div>':'')+'<div style="display:flex;gap:8px;margin-top:8px">'+btn+'</div></div>'}
+function entAba(a){S.ad.entAba=a;render();window.scrollTo(0,0)}
 function vAdCoz(tela){
   var c=S.ad.coz;if(!c)return S.ad.carregando?'<div class="peq">Carregando…</div>':'';
   var h='';if(S.ad.msg)h+='<div class="aviso" style="background:#d1e7dd;color:#0f5132">'+esc(S.ad.msg)+'</div>';
-  var L=c.pedidos||[],novos=L.filter(function(p){return p.etapa==="NOVO"}),meio=L.filter(function(p){return p.etapa==="PRONTO"||p.etapa==="SAIU"||p.etapa==="BUSCAR"}),fim=L.filter(function(p){return p.etapa==="FIM"});
+  var L=c.pedidos||[],novos=L.filter(function(p){return p.etapa==="NOVO"}),AB={sair:L.filter(function(p){return p.etapa==="PRONTO"||(c.para_sair&&p.etapa==="NOVO")}),rua:L.filter(function(p){return p.etapa==="SAIU"}),retirada:L.filter(function(p){return p.etapa==="BUSCAR"}),fim:L.filter(function(p){return p.etapa==="FIM"})};
   if(tela==="cozinha"){
     h+='<div class="peq">'+novos.length+' pedido(s) para fazer · atualiza sozinho a cada 15 s</div>'+cozSomAviso()+'<button class="btn sec" style="margin:6px 0;padding:8px 12px;font-size:14px" onclick="cozTesteSom()">🔔 Testar alarme</button>';
     if(!novos.length)return h+'<div class="peq" style="margin-top:10px">Nenhum pedido novo agora.</div>';
     return h+novos.map(function(p){return vCozPed(p,tela)}).join("")}
   h+='<div class="linha" style="align-items:center;padding:8px 0"><span style="flex:1;min-width:0"><b>Avisar o cliente no WhatsApp</b><div class="peq">Manda mensagem quando tocar SAIU ou PODE VIR BUSCAR.</div></span><button onclick="adAvisoEtapas('+(c.aviso_ativo?"false":"true")+')" aria-pressed="'+!!c.aviso_ativo+'" style="flex:none;width:52px;height:30px;border-radius:15px;border:0;background:'+(c.aviso_ativo?"#0a7a3d":"#bbb")+';position:relative"><span style="position:absolute;top:3px;'+(c.aviso_ativo?"right":"left")+':3px;width:24px;height:24px;border-radius:50%;background:#fff"></span></button></div>';
-  h+='<div class="peq">'+meio.length+' pedido(s) prontos / em andamento · atualiza sozinho a cada 15 s</div>'+cozSomAviso();
-  h+=meio.length?meio.map(function(p){return vCozPed(p,tela)}).join(""):'<div class="peq" style="margin-top:10px">Nenhum pedido pronto agora. Marque PRONTO na Cozinha.</div>';
-  if(fim.length)h+='<h3 style="margin-top:16px">Concluídos hoje ('+fim.length+')</h3>'+fim.map(function(p){return vCozPed(p,tela)}).join("");
+  var ab=AB[S.ad.entAba]?S.ad.entAba:"sair",l=AB[ab];
+  h+='<div class="peq">Atualiza sozinho a cada 15 s</div>'+cozSomAviso()+'<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0">'+[["sair","Para sair"],["rua","Na rua"],["retirada","Retirada"],["fim","Entregues"]].map(function(x){var on=x[0]===ab;return '<button onclick="entAba(\''+x[0]+'\')" aria-pressed="'+on+'" style="padding:10px 2px;border-radius:10px;font-weight:700;font-size:13px;border:1px solid var(--c);background:'+(on?'var(--c)':'#fff')+';color:'+(on?'#fff':'var(--c)')+'">'+x[1]+' ('+AB[x[0]].length+')</button>'}).join("")+'</div>';
+  h+=l.length?l.map(function(p){return vCozPed(p,tela)}).join(""):'<div class="peq" style="margin-top:10px">'+{sair:c.para_sair?"Nenhum pedido esperando para sair.":"Nenhum pedido pronto agora. Marque PRONTO na Cozinha.",rua:"Nenhum pedido na rua.",retirada:"Nenhum cliente chamado para buscar.",fim:"Nada entregue ainda hoje."}[ab]+'</div>';
   return h}
 /* ===== ADMIN: Notas para o caixa — recado preso a um cliente; imprime uma folha (não é pedido) e fica na tela até alguém marcar Resolvido. ===== */
 var NT_ERR={sem_permissao:"Sem permissão.",cliente_nao_existe:"Cliente não encontrado.",texto_vazio:"Escreva a nota.",texto_longo:"Nota muito longa (máximo 600 letras).",ja_resolvida:"Essa nota já estava resolvida. Atualizei a lista.",ja_aberta:"Essa nota já estava aberta. Atualizei a lista.",impressao_desligada:"A impressão das notas está desligada.",nao_deu:"Essa nota já está imprimindo. Aguarde um instante."};
