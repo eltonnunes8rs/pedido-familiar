@@ -82,7 +82,7 @@
 <nav id="nav"></nav>
 <script>
 /* ===== Configuração ===== */
-var VERSAO="2026-12-31.6";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2027-01-01.1";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var BASE="https://boldsquid-n8n.cloudfy.live/webhook/app-pedidos/";
 var REST={
   familiar:{nome:"Restaurante Familiar",curto:"Familiar",cor:"#7a1f3d",claro:"#f6e6eb",logo:"logo-familiar.png",desc:"Almoço: marmitas e comida por quilo",zap:"554699877721"},
@@ -1011,7 +1011,7 @@ function vAdPedidos(){
 /* ===== ADMIN: Clientes e Relatórios (só leitura) ===== */
 var clT=null;
 function adClientes(b){
-  S.ad.clBusca=b;S.ad.carregando=true;S.ad.erro="";render();
+  S.ad.clBusca=b;S.ad.clMax=50;S.ad.carregando=true;S.ad.erro="";render();
   var meu=S.slug;
   post("gerencial-clientes",{token:token(),busca:b}).then(function(r){S.ad.carregando=false;
     if(S.slug!==meu||S.ad.tela!=="clientes"||S.ad.clBusca!==b)return;
@@ -1042,7 +1042,8 @@ function vAdClientes(){
   var h2=vAdNovoCl()+'<input id="clb" type="search" placeholder="Buscar por nome ou telefone" value="'+esc(a.clBusca)+'" oninput="adBuscaCl(this.value)" style="width:100%;padding:12px;font-size:16px;margin-bottom:8px;box-sizing:border-box">';
   if(a.carregando&&!a.cl)return h2+'<div class="peq">Carregando…</div>';
   var l=a.cl||[];if(!l.length)return h2+'<div class="peq">Nenhum cliente encontrado.</div>';
-  return h2+'<div class="peq">'+l.length+' cliente(s)'+(l.length>=100?' (mostrando 100; refine a busca)':'')+'</div>'+l.map(function(c){return '<div onclick="adCliente('+c.id+')" style="background:#fff;border:1px solid #ddd;border-radius:10px;padding:10px;margin:8px 0;cursor:pointer"><b>'+esc(c.nome)+'</b><div class="peq">'+esc(c.tel)+' · '+c.pedidos+' pedido(s)'+(c.ultimo?' · último '+esc(c.ultimo):'')+'</div></div>'}).join("")}
+  var mx=a.clMax||50,tot=l.length;
+  return h2+'<div class="peq">'+tot+' cliente(s)'+(tot>mx?' (mostrando '+mx+')':'')+'</div>'+l.slice(0,mx).map(function(c){return '<div onclick="adCliente('+c.id+')" style="background:#fff;border:1px solid #ddd;border-radius:10px;padding:10px;margin:8px 0;cursor:pointer"><b>'+esc(c.nome)+'</b><div class="peq">'+esc(c.tel)+' · '+c.pedidos+' pedido(s)'+(c.ultimo?' · último '+esc(c.ultimo):'')+'</div></div>'}).join("")+(tot>mx?'<button class="btn sec" onclick="S.ad.clMax=(S.ad.clMax||50)+50;render()">Mostrar mais 50</button>':'')}
 function adRelatorio(n){
   S.ad.relDias=n;S.ad.carregando=true;S.ad.erro="";render();
   var meu=S.slug;
